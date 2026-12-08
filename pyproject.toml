@@ -1,0 +1,44 @@
+[project]
+name = "shotsift"
+version = "0.2.0"
+description = "Edge AI photo culling for event photographers, with a LAN web app."
+requires-python = ">=3.11"
+license = "Apache-2.0"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = [
+  "-ra",
+  "--strict-markers",
+  "--import-mode=importlib",
+  "-m", "not e2e and not smoke and not perf",
+  "--cov=src",
+  "--cov-report=term-missing:skip-covered",
+]
+markers = [
+  "e2e: browser end-to-end tests against a real server (pytest -m e2e --no-cov)",
+  "smoke: smoke tests against a running deployment; needs SHOTSIFT_BASE_URL (pytest -m smoke --no-cov)",
+  "perf: performance budget tests (pytest -m perf --no-cov)",
+]
+filterwarnings = ["ignore:Using `httpx` with `starlette.testclient`"]
+
+[tool.coverage.run]
+branch = true
+source = ["src"]
+
+[tool.coverage.report]
+fail_under = 85
+show_missing = true
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+extend-exclude = ["venv", ".venv", "deck", "demo"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM"]
+ignore = ["S101", "UP031", "SIM108"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S", "B011"]

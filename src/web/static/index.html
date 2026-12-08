@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ShotSift — event photo culling</title>
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#/">ShotSift</a>
+    <span class="tagline">Cull an event in minutes, not hours.</span>
+    <button type="button" id="signout" class="ghost" hidden>Sign out</button>
+  </header>
+
+  <main id="main">
+    <section id="view-signin" class="panel narrow" hidden aria-labelledby="signin-title">
+      <h1 id="signin-title">Sign in</h1>
+      <p class="muted">This ShotSift server is protected. Enter the access token from your operator.</p>
+      <form id="signin-form">
+        <label for="token">Access token</label>
+        <input id="token" name="token" type="password" autocomplete="current-password" required>
+        <button type="submit" class="primary">Sign in</button>
+        <p id="signin-error" class="error" role="alert"></p>
+      </form>
+    </section>
+
+    <section id="view-home" hidden aria-labelledby="home-title">
+      <h1 id="home-title" class="visually-hidden">ShotSift home</h1>
+      <div class="panel">
+        <h2>New event</h2>
+        <form id="upload-form">
+          <label for="event-name">Event name</label>
+          <input id="event-name" name="name" type="text" maxlength="120" placeholder="e.g. Patrons Day 2026">
+          <label for="file-input" id="dropzone" class="dropzone">
+            <span class="dz-title">Drop photos here or click to choose</span>
+            <span class="dz-hint muted">JPEG, PNG, TIFF or WebP · processed on this server only</span>
+            <span id="file-count" class="dz-count" aria-live="polite"></span>
+          </label>
+          <input id="file-input" name="files" type="file" multiple
+                 accept=".jpg,.jpeg,.png,.tif,.tiff,.webp,image/jpeg,image/png,image/tiff,image/webp"
+                 class="visually-hidden">
+          <div class="row">
+            <button type="submit" id="upload-btn" class="primary" disabled>Upload and cull</button>
+            <progress id="upload-progress" max="100" value="0" hidden aria-label="Upload progress"></progress>
+          </div>
+          <p id="upload-status" role="status" class="muted"></p>
+        </form>
+      </div>
+
+      <div class="panel">
+        <h2>Recent events</h2>
+        <p id="jobs-empty" class="muted" hidden>No events yet. Upload a batch to get started.</p>
+        <ul id="job-list" class="job-list"></ul>
+      </div>
+    </section>
+
+    <section id="view-job" hidden aria-labelledby="job-title">
+      <a href="#/" class="back">← All events</a>
+      <div class="job-head">
+        <h1 id="job-title"></h1>
+        <span id="job-status" class="pill"></span>
+      </div>
+      <dl id="job-stats" class="stats"></dl>
+      <p id="job-message" role="status" class="muted"></p>
+      <div id="job-toolbar" class="toolbar" hidden>
+        <label class="toggle"><input type="checkbox" id="picks-only"> Picks only</label>
+        <span class="export-group">
+          <label for="min-rating" class="inline">Export photos rated</label>
+          <select id="min-rating">
+            <option value="5">5★ only</option>
+            <option value="4">4★ and up</option>
+            <option value="3" selected>3★ and up</option>
+            <option value="2">2★ and up</option>
+            <option value="1">1★ and up</option>
+            <option value="0">Everything, incl. rejected</option>
+          </select>
+          <span id="export-count" class="muted" aria-live="polite"></span>
+          <a id="export-photos-link" class="button primary" href="#" download>Download photos for DaVinci Resolve</a>
+        </span>
+        <a id="export-link" class="button" href="#" download>Download XMP sidecars (Lightroom)</a>
+        <button type="button" id="delete-job" class="danger">Delete event</button>
+      </div>
+      <p id="key-hint" class="muted key-hint" hidden>Quick cull: click a photo, then press <kbd>1</kbd>–<kbd>5</kbd> to rate,
+        <kbd>0</kbd> or <kbd>X</kbd> to reject, <kbd>←</kbd> <kbd>→</kbd> to move.</p>
+      <div id="bursts"></div>
+    </section>
+  </main>
+</body>
+</html>

@@ -26,7 +26,7 @@ def scored_frame(name: str, captured_at: datetime | None = None, serial: str = "
 
 class TestActivePipeline(unittest.TestCase):
     def test_yunet_model_detects_fixture_face(self) -> None:
-        image = cv2.imread(str(Path(__file__).with_name("face_test.jpg")))
+        image = cv2.imread(str(Path(__file__).resolve().parents[1] / "fixtures" / "face_test.jpg"))
         self.assertIsNotNone(image)
         detector = FaceDetector()
         self.assertTrue(detector.available)

@@ -57,7 +57,7 @@ def read_frame(path: str) -> Frame:
             frame.camera_serial = str(tags.get("BodySerialNumber", ""))
             frame.focal_length = str(tags.get("FocalLength", ""))
             frame.iso = str(tags.get("ISOSpeedRatings", ""))
-            rating = tags.get("Rating", None)
+            rating = tags.get("Rating")
             if rating is not None:
                 try:
                     frame.embedded_rating = int(rating)

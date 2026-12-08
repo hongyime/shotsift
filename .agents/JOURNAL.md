@@ -1,1 +1,4 @@
 2026-11-12: Verified all 13 audit fixes in commit 248fd3a; all 13 tests pass and remote main is up to date.
+2026-12-06: Built web app on the existing engine (FastAPI + SQLite + vanilla JS, no build step) so CLI and web share src/pipeline.py; chose single-process background jobs with a processing lock (YuNet detector is not thread-safe) and startup recovery instead of a queue service; deploy is a docker-only gated red/green script so it works on any fleet host until a target is chosen.
+2026-12-09: Resolve export ships original photos in per-rating folders (Resolve makes bins from folders) plus a File Name/Keywords/Comments CSV, because Resolve does not read XMP star ratings; the CSV headers are unconfirmed, so the folder bins are the primary path.
+2026-12-09: Bryan chose on-demand runs on L390 over hosting on 3410; deploy.sh binds to the Tailscale address with an access token so only tailnet devices can reach it.

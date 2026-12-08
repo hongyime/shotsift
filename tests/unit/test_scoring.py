@@ -1,13 +1,10 @@
 """Smoke tests for the ShotSift Stage I prototype."""
 from __future__ import annotations
 
-import sys
 import tempfile
 import unittest
 from datetime import datetime, timedelta
 from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from src.ingest import Frame
 from src.scoring import ScoredFrame, group_bursts, rate_burst_best, score_keeper

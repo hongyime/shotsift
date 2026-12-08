@@ -13,12 +13,62 @@ Working on laptop CPU, no accelerator required:
 - **Scoring**: burst grouping by capture-time gaps (≤3s), per-burst keeper ranking (70% focus + 30% exposure, hard blink reject)
 - **Output**: XMP sidecars beneath the output directory (rating, color label, keywords, caption), preview-backed HTML gallery, `summary.json`
 
-### Run it
+### Web app (v0.2)
+
+Upload an event's photos in the browser, review the picks grouped by burst, adjust star
+ratings, download the XMP sidecars as a zip, and delete the event when you're done.
+Everything runs on your own machine or LAN.
 
 ```bash
-python3 -m venv venv && ./venv/bin/pip install -r requirements.txt
-./venv/bin/python -m src.main <input_dir> <output_dir>
+python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
+.venv/bin/python -m src.web                 # http://127.0.0.1:8080
 ```
+
+Configuration comes from `SHOTSIFT_*` environment variables (see `.env.example`).
+Set `SHOTSIFT_ACCESS_TOKEN` before exposing the app on any network.
+
+Container:
+
+```bash
+cp .env.example .env                        # set SHOTSIFT_ACCESS_TOKEN
+docker compose up -d --build                # simple: read-only, non-root, healthchecked
+# or, instead of compose:
+scripts/deploy.sh                           # gated deploy: stage → smoke → promote → smoke → auto-rollback
+```
+
+### How to use it (photographer)
+
+1. **New event:** name it and drop in the shoot's JPEGs, then press **Upload and cull**. Burst frames
+   (≤ 3 s apart, same camera) are grouped, and the sharpest well-exposed frame of each is marked **Best**.
+2. **Cull fast:** click a photo, then press `1`–`5` to rate, `0`/`X` to reject, and `←`/`→` to move.
+   **Picks only** hides everything but the best frames.
+3. **Save out the keepers:**
+   - **Download photos for DaVinci Resolve**: original photos rated at or above the threshold you
+     pick (default 3★), in one folder per rating. Unzip, then drag the event folder into Resolve's
+     Media Pool so each rating becomes a bin. `resolve_metadata.csv` (File > Import Metadata To >
+     Media Pool, match by filename) adds keywords and a score comment for Smart Bins.
+   - **Download XMP sidecars (Lightroom)**: ratings and labels for Lightroom / Capture One.
+4. **Delete event** removes every uploaded photo and preview from the server.
+
+### CLI (batch mode)
+
+```bash
+.venv/bin/python -m src.main <input_dir> <output_dir>
+```
+
+### Tests
+
+| Command | Layer |
+|---|---|
+| `pytest` | unit + integration + security + contract (coverage gate 85 %) |
+| `pytest -m e2e --no-cov` | Playwright browser journeys against a real server |
+| `pytest -m perf --no-cov` | performance budget |
+| `SHOTSIFT_BASE_URL=http://host:8080 pytest -m smoke --no-cov` | smoke against any deployment (`SHOTSIFT_SMOKE_TOKEN` if protected) |
+
+CI (`.github/workflows/ci.yml`) runs lint → tests → e2e/perf → container build + smoke.
+See [PLAN.md](PLAN.md) for the epics, user stories, test strategy and red/green log.
+
+**Deployment status:** runs on demand on L390 (`scripts/deploy.sh`; stop with `docker stop shotsift`).
 
 ### What's real vs. deferred
 
@@ -60,12 +110,15 @@ shotsift/
 │   ├── vision/     # face detection, focus/exposure/blink scoring
 │   ├── scoring/    # burst grouping, keeper ranking
 │   ├── output/     # XMP writer, HTML gallery
+│   ├── pipeline.py # shared culling pipeline (library)
+│   ├── web/        # FastAPI app, SQLite store, job runner, static UI
 │   └── main.py     # CLI entry point
-├── tests/
-├── docs/
-│   └── architecture.md
-├── samples/        # 10 dev samples (not committed)
-└── requirements.txt
+├── tests/          # unit/ integration/ e2e/ smoke/ perf/
+├── scripts/deploy.sh
+├── docs/architecture.md
+├── Dockerfile, compose.yaml, .env.example
+├── samples/        # dev samples (not committed)
+└── requirements.txt, requirements-dev.txt
 ```
 
 ## License

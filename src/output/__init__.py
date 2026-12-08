@@ -14,6 +14,25 @@ def label_for(stars: int) -> str:
     return {5: "Red", 4: "Yellow", 3: "Green", 2: "Blue", 1: "Purple"}.get(stars, "None")
 
 
+def render_xmp(rating: int, caption: str = "", keywords: list[str] | None = None) -> str:
+    """Render an XMP sidecar body with an xmp:Rating, colour label, caption and keywords."""
+    kw = "".join(
+        "<rdf:li>" + html.escape(k, quote=True) + "</rdf:li>" for k in (keywords or [])
+    )
+    return (
+        "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\">\n"
+        " <rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">\n"
+        "  <rdf:Description rdf:about=\"\" xmlns:xmp=\"http://ns.adobe.com/xap/1.0/\"\n"
+        "    xmlns:dc=\"http://purl.org/dc/elements/1.1/\"\n"
+        "    xmp:Rating=\"" + str(int(rating)) + "\"\n"
+        "    xmp:Label=\"" + label_for(rating) + "\">\n"
+        "   <dc:description><rdf:Alt><rdf:li xml:lang=\"x-default\">"
+        + html.escape(caption, quote=True) + "</rdf:li></rdf:Alt></dc:description>\n"
+        "   <dc:subject><rdf:Bag>" + kw + "</rdf:Bag></dc:subject>\n"
+        "  </rdf:Description>\n </rdf:RDF>\n</x:xmpmeta>\n"
+    )
+
+
 def write_xmp(
     scored: ScoredFrame,
     input_root: str | Path,
@@ -21,21 +40,7 @@ def write_xmp(
     caption: str = "",
     keywords: list[str] | None = None,
 ) -> Path:
-    kw = "".join(
-        "<rdf:li>" + html.escape(k, quote=True) + "</rdf:li>" for k in (keywords or [])
-    )
-    content = (
-        "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\">\n"
-        " <rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">\n"
-        "  <rdf:Description rdf:about=\"\" xmlns:xmp=\"http://ns.adobe.com/xap/1.0/\"\n"
-        "    xmlns:dc=\"http://purl.org/dc/elements/1.1/\"\n"
-        "    xmp:Rating=\"" + str(scored.star_rating) + "\"\n"
-        "    xmp:Label=\"" + label_for(scored.star_rating) + "\">\n"
-        "   <dc:description><rdf:Alt><rdf:li xml:lang=\"x-default\">"
-        + html.escape(caption, quote=True) + "</rdf:li></rdf:Alt></dc:description>\n"
-        "   <dc:subject><rdf:Bag>" + kw + "</rdf:Bag></dc:subject>\n"
-        "  </rdf:Description>\n </rdf:RDF>\n</x:xmpmeta>\n"
-    )
+    content = render_xmp(scored.star_rating, caption, keywords)
     source = Path(scored.frame.path).resolve()
     relative = source.relative_to(Path(input_root).resolve())
     relative = relative.with_name(relative.name + ".xmp")
@@ -45,12 +50,13 @@ def write_xmp(
     return sidecar
 
 
-def _write_preview(source: Path, destination: Path) -> bool:
+def write_preview(source: Path, destination: Path, max_width: int = 1920, max_height: int = 1080) -> bool:
+    """Write a downscaled JPEG preview of source; False if it cannot be read or written."""
     image = cv2.imread(str(source))
     if image is None:
         return False
     height, width = image.shape[:2]
-    scale = min(1.0, 1920 / width, 1080 / height)
+    scale = min(1.0, max_width / width, max_height / height)
     if scale < 1.0:
         image = cv2.resize(
             image,
@@ -85,7 +91,7 @@ def write_gallery(
         relative = source.name if input_root is None else source.relative_to(input_root)
         relative = Path(relative).with_name(Path(relative).name + ".jpg")
         preview = output_root / "previews" / relative
-        if _write_preview(source, preview):
+        if write_preview(source, preview):
             url = html.escape(quote(preview.relative_to(output_root).as_posix(), safe="/"), quote=True)
             image = '<img src="' + url + '" alt="' + name + ' preview" loading="lazy">'
         else:
