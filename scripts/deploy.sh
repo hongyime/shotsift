@@ -29,6 +29,10 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
+# Health checks must hit the address the container is published on.
+CHECK_HOST=$BIND
+[[ "$BIND" == "0.0.0.0" ]] && CHECK_HOST=127.0.0.1
+
 ENV_ARGS=()
 TOKEN=""
 if [[ -f .env ]]; then
@@ -49,7 +53,7 @@ run_container() {  # name port volume image
 
 wait_healthy() {  # port
   for _ in $(seq 1 "${HEALTH_TIMEOUT:-60}"); do
-    curl -fsS "http://127.0.0.1:$1/readyz" >/dev/null 2>&1 && return 0
+    curl -fsS "http://${CHECK_HOST}:$1/readyz" >/dev/null 2>&1 && return 0
     sleep 1
   done
   return 1
@@ -57,7 +61,7 @@ wait_healthy() {  # port
 
 smoke() {  # port
   [[ "$DRILL" == 1 && "$2" == live ]] && { log "drill: forcing live smoke failure"; return 1; }
-  SHOTSIFT_BASE_URL="http://127.0.0.1:$1" SHOTSIFT_SMOKE_TOKEN="$TOKEN" \
+  SHOTSIFT_BASE_URL="http://${CHECK_HOST}:$1" SHOTSIFT_SMOKE_TOKEN="$TOKEN" \
     "$PYTHON" -m pytest -m smoke --no-cov -q -p no:cacheprovider tests/smoke
 }
 
