@@ -13,11 +13,10 @@ Build evidence: `PLAN.md` v0.3 build log; machine-readable gate: `reports/accept
   `-m perf` 1 (V13 extrapolated 167s/2000, thumbs 1.04s), `-m raw` 1 (10/10 preview +
   EXIF; 9/10 16-bit TIFF, Nikon Z9 HE gap = SPEC B1/V14), ruff clean.
 - The L390 v0.2 container and images are removed. There is no server/Docker/app to stop.
-- Pending: (1) Windows CI green for T21/T22 (check the run on the build commit);
-  (2) independent evaluator-agent acceptance run per the protocol (builder-run harness
+- Pending: (1) independent evaluator-agent acceptance run per the protocol (builder-run harness
   report exists; evaluator must be a different agent in a fresh session);
-  (3) Bryan's real Canon RAW samples in `tests/fixtures/raw/local/` (optional, gitignored);
-  (4) Bryan to try a real card end-to-end (cull -> Finish -> export into Resolve 21).
+  (2) Bryan's real Canon RAW samples in `tests/fixtures/raw/local/` (optional, gitignored);
+  (3) Bryan to try a real card end-to-end (cull -> Finish -> export into Resolve 21).
 - Executing-agent rules stand: follow SPEC §T, test-first, STATE updated per commit,
   read back before claiming done. Fleet default: Herdr shared-main, Codex terra lead.
 - Known limits: macOS untested; no taste model/Hailo (deferred, as in v0.2);

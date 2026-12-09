@@ -207,6 +207,7 @@ Final local run: `pytest` 101 passed (93 % coverage) · `-m e2e` 5 passed ·
 | T19 RAW matrix | 10/10 listed + preview (iPhone DNG needed half-size develop fallback), 10/10 EXIF capture (pyexiv2), 9/10 genuine 16-bit TIFFs; Nikon Z9 HE gap → SPEC B1/V14 |
 | Deploy (L390) | `scripts/setup.sh` ran clean (venv + desktop launcher); local app serving samples at 127.0.0.1 (session `done`, 10 photos in ~3 s); dhash ≥2⁶³ SQLite overflow found on deploy → hex-text storage + regression test |
 | T23 retire v0.2 | `docker ps` shows no shotsift; images `shotsift:f9acde2`/`shotsift:live` removed |
+| T21/T22 CI | Windows job failed 3x on test-only POSIX assumptions (Path.home, chmod, cp1252 reads) → fixed each from junit artifacts → CI green on ubuntu+windows+e2e (`40e4a97`); fresh-clone `setup.sh` verified on L390 |
 | T24 acceptance | `scripts/acceptance.py` → `reports/acceptance-2026-12-09-linux.md` (builder-run; independent evaluator run still pending per protocol) |
 
 Suites: `pytest` 52+ passed (coverage ≥85% gate on `shotsift/`) · `-m e2e` 2 passed ·

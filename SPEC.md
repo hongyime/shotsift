@@ -127,8 +127,8 @@ localhost → token + Host check (V4).
 | T18 | Export engine: selection, copy with progress, verify, no-overwrite, manifest | shotsift/export/select.py, shotsift/export/copy.py, shotsift/app/routes/exports.py | V5 tests; layout matches C4 | done |
 | T19 | Resolve 21 support table (cite Blackmagic list) + 16-bit TIFF fallback | shotsift/export/resolve_support.py, shotsift/export/tiff.py, shotsift/export/data/resolve21_raw_support.toml | V10; `-m raw` TIFF opens and is 16-bit | done |
 | T20 | Single-source export docs: in-app panel, folder README, README section; optional XMP | shotsift/export/docs.py, shotsift/export/xmp.py, README.md | V9 test | done |
-| T21 | Setup + launcher: `setup.ps1` (venv, Start-menu/desktop shortcut), `setup.sh` (venv, `.desktop`) | scripts/setup.ps1, scripts/setup.sh | a fresh-clone run works on Windows CI and L390 | pending |
-| T22 | CI: ubuntu + windows matrix; e2e on Linux; weekly `-m raw` job with cached corpus; drop the container job | .github/workflows/ci.yml | CI green on both OSes | pending |
+| T21 | Setup + launcher: `setup.ps1` (venv, Start-menu/desktop shortcut), `setup.sh` (venv, `.desktop`) | scripts/setup.ps1, scripts/setup.sh | a fresh-clone run works on Windows CI and L390 | done |
+| T22 | CI: ubuntu + windows matrix; e2e on Linux; weekly `-m raw` job with cached corpus; drop the container job | .github/workflows/ci.yml | CI green on both OSes | done |
 | T23 | Final QA: screenshots with real samples, 2,000-photo perf run, docs pass; stop and remove the L390 `shotsift` container and images | — | evidence in the PLAN red/green log; `docker ps` shows no shotsift | done |
 | T24 | Acceptance harness: `scripts/acceptance.py` runs every automated check in the acceptance protocol and writes `reports/acceptance-<date>-<os>.md` (+ JSON) | scripts/acceptance.py, tests/** | the harness runs on L390 and Windows CI and produces the report; exits non-zero on any FAIL | done |
 
