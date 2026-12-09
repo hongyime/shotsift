@@ -1,71 +1,60 @@
-"""Synthetic photo factories shared by every test layer (no real photos needed)."""
+"""Photo factories for tests: real JPEGs with/without EXIF, fake RAW pairs."""
+
 from __future__ import annotations
 
-import io
 from datetime import datetime
 from pathlib import Path
 
-import cv2
-import numpy as np
 from PIL import Image
 
-EXIF_IFD = 0x8769
-DATETIME_ORIGINAL = 0x9003
-BODY_SERIAL = 0xA431
 
-
-def photo_bytes(
-    *,
-    kind: str = "sharp",
-    taken_at: datetime | None = None,
-    serial: str | None = None,
-    size: tuple[int, int] = (320, 240),
-    seed: int = 0,
-    fmt: str = "JPEG",
-) -> bytes:
-    """Build an image. kind: sharp (mid-tone noise), soft (blurred), dark (crushed blacks)."""
-    width, height = size
-    rng = np.random.default_rng(seed)
-    pixels = rng.integers(60, 200, size=(height, width, 3), dtype=np.uint8)
-    if kind == "soft":
-        pixels = cv2.GaussianBlur(pixels, (31, 31), 0)
-    elif kind == "dark":
-        pixels = (pixels // 40).astype(np.uint8)
-    elif kind != "sharp":
-        raise ValueError(kind)
-    image = Image.fromarray(pixels[:, :, ::-1].copy())
-    exif = Image.Exif()
-    if taken_at is not None:
-        exif.get_ifd(EXIF_IFD)[DATETIME_ORIGINAL] = taken_at.strftime("%Y:%m:%d %H:%M:%S")
-    if serial is not None:
-        exif.get_ifd(EXIF_IFD)[BODY_SERIAL] = serial
-    buf = io.BytesIO()
-    if fmt == "JPEG":
-        image.save(buf, fmt, quality=92, exif=exif.tobytes())
-    else:
-        image.save(buf, fmt)
-    return buf.getvalue()
-
-
-def write_photo(path: Path, **kwargs) -> Path:
+def make_jpeg(
+    path: Path,
+    color=(120, 140, 160),
+    size=(640, 480),
+    captured: datetime | None = None,
+    make: str = "Canon",
+    model: str = "EOS R5",
+    texture: bool = False,
+) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(photo_bytes(**kwargs))
+    img = Image.new("RGB", size, color)
+    if texture:
+        px = img.load()
+        step = 37
+        for y in range(0, size[1], step):
+            for x in range(0, size[0], step):
+                px[x if x < size[0] else size[0] - 1, y if y < size[1] else size[1] - 1] = (
+                    (x * 7) % 255,
+                    (y * 3) % 255,
+                    ((x + y) * 5) % 255,
+                )
+    exif = Image.Exif()
+    if captured is not None:
+        exif[306] = captured.strftime("%Y:%m:%d %H:%M:%S")  # DateTime
+        exif[36867] = captured.strftime("%Y:%m:%d %H:%M:%S")  # DateTimeOriginal
+        exif[271] = make  # Make (315 would be Artist)
+        exif[272] = model
+    img.save(path, "JPEG", quality=88, exif=exif.tobytes() if captured is not None else b"")
     return path
 
 
-BURST_START = datetime(2026, 11, 20, 19, 30, 0)
+def write_pair(
+    folder: Path, stem: str, jpeg_kwargs: dict | None = None, raw_bytes: bytes = b"faux-raw"
+) -> tuple[Path, Path]:
+    """A .CR3 + .JPG pair with the same stem (V2)."""
+    folder.mkdir(parents=True, exist_ok=True)
+    jpg = make_jpeg(folder / f"{stem}.JPG", **(jpeg_kwargs or {}))
+    raw = folder / f"{stem}.CR3"
+    raw.write_bytes(raw_bytes)
+    return raw, jpg
 
 
-def write_burst(directory: Path) -> dict[str, Path]:
-    """Three frames 1 s apart (one burst) plus a lone frame a minute later."""
-    from datetime import timedelta
+def sha256_listing(folder: Path) -> dict[str, str]:
+    import hashlib
 
-    return {
-        "sharp": write_photo(directory / "burst_sharp.jpg", kind="sharp", taken_at=BURST_START, seed=1),
-        "soft": write_photo(directory / "burst_soft.jpg", kind="soft",
-                            taken_at=BURST_START + timedelta(seconds=1), seed=2),
-        "dark": write_photo(directory / "burst_dark.jpg", kind="dark",
-                            taken_at=BURST_START + timedelta(seconds=2), seed=3),
-        "lone": write_photo(directory / "lone.jpg", kind="sharp",
-                            taken_at=BURST_START + timedelta(minutes=1), seed=4),
-    }
+    out: dict[str, str] = {}
+    for p in sorted(folder.rglob("*")):
+        if p.is_file():
+            out[str(p.relative_to(folder))] = hashlib.sha256(p.read_bytes()).hexdigest()
+    return out

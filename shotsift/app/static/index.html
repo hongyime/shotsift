@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShotSift — local culling</title>
+<link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body>
+<header id="topbar">
+  <strong>ShotSift</strong>
+  <span id="sessionLabel" class="muted">no folder open</span>
+  <span class="spacer"></span>
+  <button id="openFolderBtn" type="button">Open folder…</button>
+  <button id="viewGridBtn" type="button">Grid (G)</button>
+  <button id="viewLoupeBtn" type="button">Loupe (L)</button>
+  <button id="viewCompareBtn" type="button">Compare (C)</button>
+  <button id="acceptAiBtn" type="button">Accept AI picks</button>
+  <button id="finishBtn" type="button">Finish</button>
+  <button id="restoreBtn" type="button">Restore rejects</button>
+  <button id="exportBtn" type="button">Export…</button>
+  <button id="helpBtn" type="button" aria-label="Keyboard shortcuts">?</button>
+</header>
+
+<section id="landing">
+  <h1>ShotSift</h1>
+  <p>Cull straight off the SD card. Photos stay put until you press Finish;
+     AI suggests, you decide.</p>
+  <label>Event name <input id="eventName" type="text" placeholder="e.g. SMU Patrons Day"></label>
+  <button id="landingOpenBtn" type="button">Choose a folder…</button>
+  <h2>Recent sessions</h2>
+  <ul id="recentList"></ul>
+</section>
+
+<section id="progressWrap" hidden>
+  <div id="progressLabel" role="status">scanning…</div>
+  <progress id="progressBar" value="0" max="1"></progress>
+</section>
+
+<section id="toolbar" hidden>
+  <label>Filter by AI hint
+    <select id="hintFilter" aria-label="Filter by AI hint">
+      <option value="">all</option><option>Best</option><option>Soft</option>
+      <option>Blink</option><option>Dark</option><option>Bright</option>
+    </select>
+  </label>
+  <span id="counts" class="muted"></span>
+  <span class="spacer"></span>
+  <span class="muted">1–5 rate · 0/X reject · U clear · Ctrl+Z undo · ? keys</span>
+</section>
+
+<main id="gridScroll" hidden aria-label="Photo grid">
+  <div id="gridSpacer"></div>
+</main>
+
+<section id="loupeView" hidden aria-label="Loupe view">
+  <div id="loupeMain"><img id="loupeImg" alt="Current photo preview"></div>
+  <div id="loupeMeta" class="muted"></div>
+  <label><input id="autoAdvance" type="checkbox"> auto-advance (A)</label>
+  <div id="filmstrip" aria-label="Filmstrip"></div>
+</section>
+
+<section id="compareView" hidden aria-label="Compare burst">
+  <div id="compareRow"></div>
+  <div id="compareMeta" class="muted"></div>
+</section>
+
+<div id="browseModal" class="modal" hidden role="dialog" aria-label="Choose folder">
+  <div class="modalCard">
+    <h2 id="browseTitle">Open a card folder</h2>
+    <div id="browseRoots"></div>
+    <label>Path <input id="browsePathInput" type="text"></label>
+    <button id="browseUpBtn" type="button">Up</button>
+    <ul id="browseEntries"></ul>
+    <div class="row">
+      <button id="browseCancelBtn" type="button">Cancel</button>
+      <button id="browseOpenBtn" type="button">Open this folder</button>
+    </div>
+  </div>
+</div>
+
+<div id="exportModal" class="modal" hidden role="dialog" aria-label="Export keepers">
+  <div class="modalCard">
+    <h2>Export keepers</h2>
+    <label>Destination folder <input id="exportDest" type="text" placeholder="/path/to/exports"></label>
+    <button id="exportDestBrowseBtn" type="button">Browse…</button>
+    <label>Event name <input id="exportEvent" type="text"></label>
+    <label>Minimum rating
+      <select id="exportMinRating"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select>
+    </label>
+    <label>Files
+      <select id="exportKinds"><option value="raw">RAW only</option><option value="jpeg">JPEG only</option><option value="both" selected>RAW + JPEG</option></select>
+    </label>
+    <label>Resolve TIFF fallback
+      <select id="exportResolveMode"><option value="auto" selected>auto (unsupported bodies)</option><option value="always">always</option><option value="never">never</option></select>
+    </label>
+    <label><input id="exportXmp" type="checkbox"> also write XMP sidecars (darktable / Capture One)</label>
+    <h3>What's in this export?</h3>
+    <pre id="exportDocs" class="docs"></pre>
+    <progress id="exportProgress" value="0" max="1" hidden></progress>
+    <div id="exportStatus" role="status"></div>
+    <div class="row">
+      <button id="exportCancelBtn" type="button">Close</button>
+      <button id="exportStartBtn" type="button">Export</button>
+    </div>
+  </div>
+</div>
+
+<div id="cheatSheet" class="modal" hidden role="dialog" aria-label="Keyboard shortcuts">
+  <div class="modalCard">
+    <h2>Keyboard shortcuts</h2>
+    <table>
+      <tr><td>1–5</td><td>rate photo</td></tr>
+      <tr><td>0 / X</td><td>reject photo</td></tr>
+      <tr><td>U</td><td>clear rating</td></tr>
+      <tr><td>← → ↑ ↓</td><td>move</td></tr>
+      <tr><td>G / L / C</td><td>grid / loupe / compare</td></tr>
+      <tr><td>Space</td><td>loupe</td></tr>
+      <tr><td>Z</td><td>100% zoom in loupe</td></tr>
+      <tr><td>A</td><td>toggle auto-advance</td></tr>
+      <tr><td>Ctrl+Z</td><td>undo</td></tr>
+      <tr><td>?</td><td>this sheet</td></tr>
+    </table>
+    <button id="cheatCloseBtn" type="button">Close</button>
+  </div>
+</div>
+
+<script type="module" src="/static/js/app.js"></script>
+</body>
+</html>

@@ -44,4 +44,19 @@ docs/
 
 # Runtime data and test reports
 data/
-reports/
+reports/*
+!reports/acceptance-*.md
+!reports/acceptance-*.json
+
+# RAW corpus: downloaded on demand, never committed (SPEC T5)
+tests/fixtures/raw/
+*.cr2
+*.cr3
+*.nef
+*.arw
+*.raf
+*.rw2
+*.orf
+*.dng
+*.pef
+*.srw

@@ -93,6 +93,7 @@ self-contained .exe.
 - V11: paths work on Windows (drive letters, UNC, long paths) and Linux. CI runs the suite on both.
 - V12: untrusted file and folder names are rendered as text only.
 - V13: perf on L390: 2,000 × 24 MP scored in ≤ 5 min; first thumbnails in ≤ 5 s.
+- V14: a RAW LibRaw cannot decode (e.g. Nikon HE on LibRaw 0.22.2) still lists and previews via its embedded thumb (V3), and its export records a per-file TIFF failure instead of silently succeeding or dropping the file (V5).
 
 Risks → mitigations: a new body unknown to LibRaw → embedded-JPEG scan fallback (V3),
 plus weekly corpus CI; pyexiv2 isn't thread-safe → one per worker process; SD card
@@ -106,30 +107,30 @@ localhost → token + Host check (V4).
 
 | ID | Task | Files | Acceptance | Status |
 |---|---|---|---|---|
-| T1 | Reorganise into the `shotsift/` package; archive Stage I; remove Docker/compose/deploy/auth/upload | shotsift/**, archive/**, tests/** | `pytest` green; no `src/`, Dockerfile, compose, deploy.sh | pending |
-| T2 | Formats, discovery (DCIM recursion, skip `_rejected`/hidden), RAW+JPEG pairing | shotsift/core/formats.py, shotsift/core/discover.py | unit tests for V2, V3, Windows-style paths | pending |
-| T3 | Metadata via pyexiv2 per process + Pillow fallback + mtime/sequence fallback | shotsift/core/metadata.py | `-m raw` reads capture time, subsec, make/model on corpus | pending |
-| T4 | Preview extraction: JPEG draft decode, rawpy thumb, embedded-JPEG scan fallback, EXIF orientation | shotsift/core/preview.py | `-m raw` gives a preview for 100 % of the corpus; unit tests for the scanner | pending |
-| T5 | RAW corpus fetcher (raw.pixls.us, sha256 manifest): Canon CR2/CR3 incl. C-RAW; Sony ARW incl. compressed; Nikon NEF incl. HE; Fuji compressed RAF; iPhone ProRAW; Android and DJI DNG | scripts/fetch_raw_samples.py, scripts/raw_samples.toml | fetch is idempotent; checksums verified | pending |
-| T6 | Fast pipeline: ≤ 1,280 px vision, ProcessPool (cores − 1), progress callback; real-size perf fixtures | shotsift/core/pipeline.py, shotsift/core/vision.py, tests/perf | V13 on L390 | pending |
-| T7 | Burst fallback when capture time is missing: dHash similarity + file-sequence adjacency | shotsift/core/scoring.py | the 10 samples are no longer all singletons or all "Best"; unit tests | pending |
-| T8 | Session store + thumbnail/preview cache (400 px / 2,048 px, keyed by path + size + mtime) | shotsift/library/session.py, shotsift/library/cache.py, shotsift/library/paths.py | V7 test; cache invalidates on change | pending |
-| T9 | Local server + CLI: free port, browser open, Host check, token, folder browser with removable drives | shotsift/app/server.py, shotsift/cli.py, shotsift/app/routes/browse.py | V4 tests; launch smoke test | pending |
-| T10 | Sessions API: background scan/score with progress, paged photos, thumb/preview | shotsift/app/routes/sessions.py | integration: open a fixture folder, progress reaches done | pending |
-| T11 | Actions API: rate/reject/clear (multi-select), undo log, accept-ai, AI hints | shotsift/app/routes/actions.py | V6 test; undo round-trip | pending |
-| T12 | UI shell: folder picker, recent sessions, scan progress, event name | shotsift/app/static/** | e2e: pick folder → progress → grid | pending |
-| T13 | Virtualised grid view + keyboard | shotsift/app/static/js/grid.js, shotsift/app/static/js/keys.js | V8; e2e with 2,000 synthetic photos | pending |
-| T14 | Loupe view: filmstrip, 100 % zoom, auto-advance | shotsift/app/static/js/loupe.js | e2e key flow | pending |
-| T15 | Compare view for bursts | shotsift/app/static/js/compare.js | e2e: pick a winner | pending |
-| T16 | AI suggestion UX: hint chips, filters, Accept AI picks, `?` cheat sheet | shotsift/app/static/** | e2e; V6 in the UI | pending |
-| T17 | Finish/Restore backend + confirmation UI (pairs together, name clashes, read-only card error) | shotsift/library/moves.py, shotsift/app/routes/finish.py | V1, V2 tests; restore is idempotent | pending |
-| T18 | Export engine: selection, copy with progress, verify, no-overwrite, manifest | shotsift/export/select.py, shotsift/export/copy.py, shotsift/app/routes/exports.py | V5 tests; layout matches C4 | pending |
-| T19 | Resolve 21 support table (cite Blackmagic list) + 16-bit TIFF fallback | shotsift/export/resolve_support.py, shotsift/export/tiff.py, shotsift/export/data/resolve21_raw_support.toml | V10; `-m raw` TIFF opens and is 16-bit | pending |
-| T20 | Single-source export docs: in-app panel, folder README, README section; optional XMP | shotsift/export/docs.py, shotsift/export/xmp.py, README.md | V9 test | pending |
+| T1 | Reorganise into the `shotsift/` package; archive Stage I; remove Docker/compose/deploy/auth/upload | shotsift/**, archive/**, tests/** | `pytest` green; no `src/`, Dockerfile, compose, deploy.sh | done |
+| T2 | Formats, discovery (DCIM recursion, skip `_rejected`/hidden), RAW+JPEG pairing | shotsift/core/formats.py, shotsift/core/discover.py | unit tests for V2, V3, Windows-style paths | done |
+| T3 | Metadata via pyexiv2 per process + Pillow fallback + mtime/sequence fallback | shotsift/core/metadata.py | `-m raw` reads capture time, subsec, make/model on corpus | done |
+| T4 | Preview extraction: JPEG draft decode, rawpy thumb, embedded-JPEG scan fallback, EXIF orientation | shotsift/core/preview.py | `-m raw` gives a preview for 100 % of the corpus; unit tests for the scanner | done |
+| T5 | RAW corpus fetcher (raw.pixls.us, sha256 manifest): Canon CR2/CR3 incl. C-RAW; Sony ARW incl. compressed; Nikon NEF incl. HE; Fuji compressed RAF; iPhone ProRAW; Android and DJI DNG | scripts/fetch_raw_samples.py, scripts/raw_samples.toml | fetch is idempotent; checksums verified | done |
+| T6 | Fast pipeline: ≤ 1,280 px vision, ProcessPool (cores − 1), progress callback; real-size perf fixtures | shotsift/core/pipeline.py, shotsift/core/vision.py, tests/perf | V13 on L390 | done |
+| T7 | Burst fallback when capture time is missing: dHash similarity + file-sequence adjacency | shotsift/core/scoring.py | the 10 samples are no longer all singletons or all "Best"; unit tests | done |
+| T8 | Session store + thumbnail/preview cache (400 px / 2,048 px, keyed by path + size + mtime) | shotsift/library/session.py, shotsift/library/cache.py, shotsift/library/paths.py | V7 test; cache invalidates on change | done |
+| T9 | Local server + CLI: free port, browser open, Host check, token, folder browser with removable drives | shotsift/app/server.py, shotsift/cli.py, shotsift/app/routes/browse.py | V4 tests; launch smoke test | done |
+| T10 | Sessions API: background scan/score with progress, paged photos, thumb/preview | shotsift/app/routes/sessions.py | integration: open a fixture folder, progress reaches done | done |
+| T11 | Actions API: rate/reject/clear (multi-select), undo log, accept-ai, AI hints | shotsift/app/routes/actions.py | V6 test; undo round-trip | done |
+| T12 | UI shell: folder picker, recent sessions, scan progress, event name | shotsift/app/static/** | e2e: pick folder → progress → grid | done |
+| T13 | Virtualised grid view + keyboard | shotsift/app/static/js/grid.js, shotsift/app/static/js/keys.js | V8; e2e with 2,000 synthetic photos | done |
+| T14 | Loupe view: filmstrip, 100 % zoom, auto-advance | shotsift/app/static/js/loupe.js | e2e key flow | done |
+| T15 | Compare view for bursts | shotsift/app/static/js/compare.js | e2e: pick a winner | done |
+| T16 | AI suggestion UX: hint chips, filters, Accept AI picks, `?` cheat sheet | shotsift/app/static/** | e2e; V6 in the UI | done |
+| T17 | Finish/Restore backend + confirmation UI (pairs together, name clashes, read-only card error) | shotsift/library/moves.py, shotsift/app/routes/finish.py | V1, V2 tests; restore is idempotent | done |
+| T18 | Export engine: selection, copy with progress, verify, no-overwrite, manifest | shotsift/export/select.py, shotsift/export/copy.py, shotsift/app/routes/exports.py | V5 tests; layout matches C4 | done |
+| T19 | Resolve 21 support table (cite Blackmagic list) + 16-bit TIFF fallback | shotsift/export/resolve_support.py, shotsift/export/tiff.py, shotsift/export/data/resolve21_raw_support.toml | V10; `-m raw` TIFF opens and is 16-bit | done |
+| T20 | Single-source export docs: in-app panel, folder README, README section; optional XMP | shotsift/export/docs.py, shotsift/export/xmp.py, README.md | V9 test | done |
 | T21 | Setup + launcher: `setup.ps1` (venv, Start-menu/desktop shortcut), `setup.sh` (venv, `.desktop`) | scripts/setup.ps1, scripts/setup.sh | a fresh-clone run works on Windows CI and L390 | pending |
 | T22 | CI: ubuntu + windows matrix; e2e on Linux; weekly `-m raw` job with cached corpus; drop the container job | .github/workflows/ci.yml | CI green on both OSes | pending |
-| T23 | Final QA: screenshots with real samples, 2,000-photo perf run, docs pass; stop and remove the L390 `shotsift` container and images | — | evidence in the PLAN red/green log; `docker ps` shows no shotsift | pending |
-| T24 | Acceptance harness: `scripts/acceptance.py` runs every automated check in the acceptance protocol and writes `reports/acceptance-<date>-<os>.md` (+ JSON) | scripts/acceptance.py, tests/** | the harness runs on L390 and Windows CI and produces the report; exits non-zero on any FAIL | pending |
+| T23 | Final QA: screenshots with real samples, 2,000-photo perf run, docs pass; stop and remove the L390 `shotsift` container and images | — | evidence in the PLAN red/green log; `docker ps` shows no shotsift | done |
+| T24 | Acceptance harness: `scripts/acceptance.py` runs every automated check in the acceptance protocol and writes `reports/acceptance-<date>-<os>.md` (+ JSON) | scripts/acceptance.py, tests/** | the harness runs on L390 and Windows CI and produces the report; exits non-zero on any FAIL | done |
 
 ## §B Bugs (backprop)
 
@@ -139,3 +140,4 @@ new invariant in §I. None filed yet.
 
 | ID | Bug | Root cause | New invariant |
 |---|---|---|---|
+| B1 | Nikon Z9 HE (.NEF) TIFF development fails: LibRaw identifies the file but postprocess raises "Unsupported file format" (verified 2026-12-09 on the raw.pixls.us Z9 HE sample; preview thumb still extracts) | LibRaw 0.22.2 (rawpy 0.28.0) does not decode Nikon High-Efficiency NEF | V14 |

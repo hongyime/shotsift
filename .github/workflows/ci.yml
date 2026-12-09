@@ -1,13 +1,15 @@
 name: CI
 
-# Pipeline: lint → unit+integration (coverage gate) → e2e + perf (Chromium) → container build + smoke.
-# A red stage blocks every later one.
+# Pipeline: lint -> unit+integration (coverage gate) on ubuntu+windows -> e2e/perf (Linux).
+# Weekly: RAW compatibility corpus job (-m raw, cached). No container job (v0.3 removed Docker).
 
 on:
   push:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  schedule:
+    - cron: "41 3 * * 1"  # weekly RAW corpus, Mondays 03:41 UTC
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -28,11 +30,15 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
       - run: pip install "ruff>=0.6"
-      - run: ruff check src tests
+      - run: ruff check shotsift scripts tests
 
   test:
     needs: lint
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7
@@ -41,12 +47,16 @@ jobs:
           cache: pip
           cache-dependency-path: requirements-dev.txt
       - run: pip install -r requirements-dev.txt
-      - name: Unit + integration + security + contract (coverage gate 85%)
+      - name: Setup.ps1 smoke (Windows T21)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/setup.ps1
+      - name: Unit + integration (coverage gate 85%)
         run: pytest --junitxml=reports/junit.xml --cov-report=xml:reports/coverage.xml
       - if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
-          name: test-reports
+          name: test-reports-${{ matrix.os }}
           path: reports/
 
   e2e:
@@ -66,8 +76,8 @@ jobs:
       - name: Performance budget
         run: pytest -m perf --no-cov -s
 
-  container:
-    needs: test
+  raw:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -77,20 +87,9 @@ jobs:
           cache: pip
           cache-dependency-path: requirements-dev.txt
       - run: pip install -r requirements-dev.txt
-      - name: Build image
-        run: docker build -t shotsift:ci --build-arg GIT_SHA="${GITHUB_SHA::7}" .
-      - name: Run hardened container
-        run: |
-          echo "SHOTSIFT_ACCESS_TOKEN=ci-$(openssl rand -hex 16)" > .env
-          docker run -d --name shotsift-ci -p 127.0.0.1:8080:8080 --env-file .env \
-            --read-only --tmpfs /tmp --security-opt no-new-privileges:true shotsift:ci
-          for _ in $(seq 1 60); do curl -fsS http://127.0.0.1:8080/readyz && exit 0; sleep 1; done
-          docker logs shotsift-ci; exit 1
-      - name: Smoke against container
-        run: |
-          export SHOTSIFT_SMOKE_TOKEN="$(cut -d= -f2- .env)"
-          SHOTSIFT_BASE_URL=http://127.0.0.1:8080 pytest -m smoke --no-cov
-      - name: Unauthenticated API is refused
-        run: test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/jobs)" = 401
-      - if: failure()
-        run: docker logs shotsift-ci
+      - uses: actions/cache@5e8638a3670a332cb72d06d58f53a1e16a2f7cae # v4
+        with:
+          path: tests/fixtures/raw
+          key: raw-corpus-${{ hashFiles('scripts/raw_samples.toml') }}
+      - run: python scripts/fetch_raw_samples.py
+      - run: pytest -m raw --no-cov -s

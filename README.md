@@ -1,126 +1,119 @@
 # ShotSift
 
-**Edge AI photo culling for event photographers — ASUS UGen AI League Stage I submission.**
+**Local photo culling for event photographers.** ShotSift opens the SD card in your
+laptop in place — RAW, RAW+JPEG, or JPEG, any camera — scores every frame on the
+laptop CPU (face detection, focus, exposure, blink), groups bursts, and waits for
+your call: AI suggests (Best/Soft/Blink/Dark/Bright), you rate. Finish moves rejects
+to `_rejected/` beside the originals (reversible, never deletes). Export copies
+keepers to a folder you pick, sorted into rating folders for DaVinci Resolve 21's
+Photo page — with a 16-bit TIFF beside the RAW for bodies Resolve can't open.
 
-ShotSift scores every frame as it's shot, groups bursts, rejects blinks and soft-focus frames, and writes the cull directly into XMP sidecars so Lightroom/Capture One picks it up on import. A live HTML gallery gives the client's social team usable picks during the event.
+The authoritative spec is [`SPEC.md`](SPEC.md) (Apache-2.0; Stage I competition
+material is archived under `archive/stage1-submission/`).
 
-## Stage I prototype (this repo)
+## Run it (Windows + Debian)
 
-Working on laptop CPU, no accelerator required:
+One-time setup creates a venv, installs dependencies, and installs a desktop /
+Start-menu launcher:
 
-- **Ingest**: discovers JPEGs, extracts EXIF (datetime, camera, embedded ratings if present)
-- **Vision**: YuNet face detection, Laplacian-variance focus scoring, histogram exposure scoring, heuristic blink detection
-- **Scoring**: burst grouping by capture-time gaps (≤3s), per-burst keeper ranking (70% focus + 30% exposure, hard blink reject)
-- **Output**: XMP sidecars beneath the output directory (rating, color label, keywords, caption), preview-backed HTML gallery, `summary.json`
-
-### Web app (v0.2)
-
-Upload an event's photos in the browser, review the picks grouped by burst, adjust star
-ratings, download the XMP sidecars as a zip, and delete the event when you're done.
-Everything runs on your own machine or LAN.
-
-```bash
-python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
-.venv/bin/python -m src.web                 # http://127.0.0.1:8080
+```powershell
+# Windows
+./scripts/setup.ps1
 ```
 
-Configuration comes from `SHOTSIFT_*` environment variables (see `.env.example`).
-Set `SHOTSIFT_ACCESS_TOKEN` before exposing the app on any network.
-
-Container:
-
 ```bash
-cp .env.example .env                        # set SHOTSIFT_ACCESS_TOKEN
-docker compose up -d --build                # simple: read-only, non-root, healthchecked
-# or, instead of compose:
-scripts/deploy.sh                           # gated deploy: stage → smoke → promote → smoke → auto-rollback
+# Debian/Linux
+./scripts/setup.sh
 ```
 
-### How to use it (photographer)
+Then start ShotSift from the launcher (or `.venv/bin/python -m shotsift` /
+`.venv/Scripts/python -m shotsift`). It listens on 127.0.0.1 only, on a free port,
+and opens your browser with a per-launch token. Point it at the card folder —
+ratings are saved in your user data dir, never on the card, so reopening the card
+resumes the cull.
 
-1. **New event:** name it and drop in the shoot's JPEGs, then press **Upload and cull**. Burst frames
-   (≤ 3 s apart, same camera) are grouped, and the sharpest well-exposed frame of each is marked **Best**.
-2. **Cull fast:** click a photo, then press `1`–`5` to rate, `0`/`X` to reject, and `←`/`→` to move.
-   **Picks only** hides everything but the best frames.
-3. **Save out the keepers:**
-   - **Download photos for DaVinci Resolve**: original photos rated at or above the threshold you
-     pick (default 3★), in one folder per rating. Unzip, then drag the event folder into Resolve's
-     Media Pool so each rating becomes a bin. `resolve_metadata.csv` (File > Import Metadata To >
-     Media Pool, match by filename) adds keywords and a score comment for Smart Bins.
-   - **Download XMP sidecars (Lightroom)**: ratings and labels for Lightroom / Capture One.
-4. **Delete event** removes every uploaded photo and preview from the server.
+## Cull fast
 
-### CLI (batch mode)
+1. **Open a card** — folder browser lists removable drives first. Thumbnails appear
+   in seconds; scoring continues in the background with progress.
+2. **Grid / Loupe / Compare** (`G`/`L`/`C`): `1`–`5` rate, `0`/`X` reject, `U` clear,
+   `Ctrl+Z` undo, `?` shows every key. `Z` zooms the loupe to 100 %.
+3. **Accept AI picks** applies the suggested ratings in bulk — nothing is rated
+   until you do it.
+4. **Finish** moves rejects (both halves of RAW+JPEG pairs) into `_rejected/`;
+   **Restore rejects** moves them back. Originals are never modified or deleted.
+5. **Export** keepers (min rating, RAW/JPEG/both) to a folder you pick.
 
-```bash
-.venv/bin/python -m src.main <input_dir> <output_dir>
-```
-
-### Tests
+## Tests
 
 | Command | Layer |
 |---|---|
-| `pytest` | unit + integration + security + contract (coverage gate 85 %) |
+| `pytest` | unit + integration, coverage gate 85 % on `shotsift/` |
 | `pytest -m e2e --no-cov` | Playwright browser journeys against a real server |
-| `pytest -m perf --no-cov` | performance budget |
-| `SHOTSIFT_BASE_URL=http://host:8080 pytest -m smoke --no-cov` | smoke against any deployment (`SHOTSIFT_SMOKE_TOKEN` if protected) |
+| `pytest -m perf --no-cov` | performance budget (real-size 24 MP fixtures) |
+| `python scripts/fetch_raw_samples.py && pytest -m raw --no-cov` | RAW compatibility matrix over the CC0 corpus |
+| `python scripts/acceptance.py` | full automated gate + `reports/acceptance-<date>-<os>.md` |
 
-CI (`.github/workflows/ci.yml`) runs lint → tests → e2e/perf → container build + smoke.
-See [PLAN.md](PLAN.md) for the epics, user stories, test strategy and red/green log.
-
-**Deployment status:** runs on demand on L390 (`scripts/deploy.sh`; stop with `docker stop shotsift`).
-
-### What's real vs. deferred
-
-| Component | Stage I status |
-|---|---|
-| Face detection (YuNet) | ✅ Working |
-| Focus / exposure scoring | ✅ Working |
-| Blink reject (heuristic) | ✅ Working |
-| Burst grouping (EXIF time) | ✅ Working |
-| XMP sidecars | ✅ Working |
-| HTML gallery | ✅ Working |
-| **Taste model** | ❌ **Deferred to Stage II** |
-
-**Taste model — honest status:** Bryan no longer uses Lightroom (subscription ended), so there is no rating history to train on. We sampled 17 event photos from his archive (across 5 events: Singapore Night Festival, SMU Patrons Day, NTUC Health Volunteer Day, YCS Commencement, YCS Network for Good): **zero embedded EXIF/XMP ratings found in all 17**. The prototype therefore uses a generic quality baseline (focus + exposure). Training a personal taste model on his own keep/reject history is documented as Stage II work, contingent on him re-rating a seed set.
-
-No ratings were fabricated. The deck will present the taste model as a roadmap item, not a completed result.
-
-## Stage II plan (if shortlisted)
-
-Models moving to the Hailo-10H on the ASUS UGen300:
-
-| Model | Task | Source |
-|---|---|---|
-| SCRFD | Face detection | Hailo Model Zoo (precompiled) |
-| ArcFace | Face embeddings → identity clustering | Hailo Model Zoo (precompiled) |
-| 3DDFA / landmarks | Eye aspect ratio → blink | Hailo Model Zoo or CPU fallback |
-| CLIP image encoder | Semantic + aesthetic embedding | Hailo Model Zoo or CPU fallback |
-| Qwen2-VL-2B | Caption + keywords (top picks only) | Hailo GenAI zoo |
-| Qwen2-1.5B-FC | Natural-language photo search | Hailo GenAI zoo |
-
-Custom logic (burst grouping, keeper scoring, taste-model head) stays on CPU — no Hailo compiler needed.
+CI runs the suite on `ubuntu-latest` + `windows-latest`, e2e on Linux, and the
+RAW corpus weekly.
 
 ## Project structure
 
 ```
 shotsift/
-├── src/
-│   ├── ingest/     # discovery, EXIF + embedded rating extraction
-│   ├── vision/     # face detection, focus/exposure/blink scoring
-│   ├── scoring/    # burst grouping, keeper ranking
-│   ├── output/     # XMP writer, HTML gallery
-│   ├── pipeline.py # shared culling pipeline (library)
-│   ├── web/        # FastAPI app, SQLite store, job runner, static UI
-│   └── main.py     # CLI entry point
-├── tests/          # unit/ integration/ e2e/ smoke/ perf/
-├── scripts/deploy.sh
-├── docs/architecture.md
-├── Dockerfile, compose.yaml, .env.example
-├── samples/        # dev samples (not committed)
-└── requirements.txt, requirements-dev.txt
+├── core/     formats, discovery, metadata, preview, vision, scoring, pipeline
+├── library/  user paths, SQLite sessions, derivative cache, Finish/Restore moves
+├── export/   selection, verified copy, Resolve TIFF fallback, docs, XMP
+├── app/      local server (127.0.0.1 + token), routes, static UI
+├── cli.py    `shotsift [--folder] [--no-browser] [--port] [--version]`
+scripts/      setup.sh / setup.ps1, fetch_raw_samples.py, acceptance.py
+tests/        unit/ integration/ e2e/ perf/ raw/
+archive/      Stage I submission material (deck, demo, docs)
+models/       YuNet face-detection model
+```
+
+## What's real vs. deferred
+
+| Component | Status |
+|---|---|
+| Face detection (YuNet), focus/exposure scoring, blink heuristic | Working |
+| Burst grouping (EXIF time, sequence+dHash fallback) | Working |
+| RAW previews (rawpy/LibRaw + embedded-JPEG scan fallback) | Working |
+| XMP sidecars (optional export) | Working |
+| Taste model / Hailo port | Deferred (no personal rating history to train on) |
+
+## Exports
+
+```
+Exports — what's in the folder
+==============================
+
+Rating folders ("5 stars", "4 stars", ...): your keepers, sorted by the star
+rating you gave them in ShotSift. Import the event folder into DaVinci
+Resolve 21's Photo page (Media Storage: add the folder) and each rating
+folder becomes an album/bin. Resolve keeps its own stars inside the project,
+so these folders are how the cull travels.
+
+File kinds (choose per export):
+- RAW only: the original camera RAW files, untouched.
+- JPEG only: the camera JPEGs (or JPEG+other stills) as shot.
+- RAW + JPEG: both halves of each RAW+JPEG pair.
+
+16-bit TIFFs (_resolve_tiff/): Resolve 21 cannot open every camera's RAW
+(e.g. older Sony ARW bodies). For those files the export also contains a
+flat 16-bit TIFF developed from the RAW, in _resolve_tiff/ mirroring the
+rating folders. The original RAW is still included.
+
+manifest.csv lists every exported file: name, kind, rating, AI hint,
+capture time, camera, and whether Resolve 21 supports that RAW natively.
+
+Optional XMP sidecars (for darktable / Capture One / digiKam) carry the
+ratings for those apps. DaVinci Resolve ignores XMP sidecars.
+
+Nothing is ever deleted or overwritten by an export: name clashes get a
+"-2", "-3" suffix, and every copy is size-verified.
 ```
 
 ## License
 
-Private — ASUS UGen AI League submission.
+Apache-2.0. See `LICENSE`/`NOTICE`.

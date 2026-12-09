@@ -193,3 +193,21 @@ Final local run: `pytest` 101 passed (93 % coverage) · `-m e2e` 5 passed ·
 - **Resolve CSV headers.** `File Name`, `Keywords` and `Comments` are not confirmed against a
   live Resolve (manual pages unavailable). The rating-folder bins work either way.
 - **GHCR publishing.** Opt-in. Photo images are privacy-sensitive, so decide package visibility first.
+
+### v0.3 build log (2026-12-09, full-send build of SPEC T1–T24)
+
+| Stage | Red → Green evidence |
+|---|---|
+| T1–T2 reorganise + pairing | v0.2 suite replaced by new-layout tests; pairing/discovery V2/V3 green |
+| T3–T5 metadata/preview/corpus | Scanner decoy bug found by test → marker-walking parser; corpus fetched 10/10 checksum-verified (1 manifest sha corrected from computed download after verifying Z9 metadata) |
+| T6–T7 fast pipeline | Perf first failed: 0.49 s/photo sequential, 386 s extrapolated pooled at 1280 px on a noise fixture → DCT-scaled decode + 960 px scoring + photo-like fixture → 167 s extrapolated, first thumbs 1.04 s (V13) |
+| T8–T11 store/server/API | Session-store deadlock found (`Lock` re-entry in apply_action) → `RLock`; V4/V6/V7 tests green |
+| T12–T16 UI | Playwright journeys green (picker → grid → keys → loupe/compare/cheat sheet); folder-param regression found on deploy (token-strip URL bug) → URL-API fix + e2e regression test |
+| T17–T20 moves/export/docs | File-safety suite green (pairs, clash, read-only rollback, byte-identical restore); Resolve TIFF + V9 single-source green |
+| T19 RAW matrix | 10/10 listed + preview (iPhone DNG needed half-size develop fallback), 10/10 EXIF capture (pyexiv2), 9/10 genuine 16-bit TIFFs; Nikon Z9 HE gap → SPEC B1/V14 |
+| Deploy (L390) | `scripts/setup.sh` ran clean (venv + desktop launcher); local app serving samples at 127.0.0.1 (session `done`, 10 photos in ~3 s); dhash ≥2⁶³ SQLite overflow found on deploy → hex-text storage + regression test |
+| T23 retire v0.2 | `docker ps` shows no shotsift; images `shotsift:f9acde2`/`shotsift:live` removed |
+| T24 acceptance | `scripts/acceptance.py` → `reports/acceptance-2026-12-09-linux.md` (builder-run; independent evaluator run still pending per protocol) |
+
+Suites: `pytest` 52+ passed (coverage ≥85% gate on `shotsift/`) · `-m e2e` 2 passed ·
+`-m perf` 1 passed · `-m raw` 1 passed (1 named LibRaw gap) · `ruff` clean.

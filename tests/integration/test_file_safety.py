@@ -1,0 +1,93 @@
+"""File-safety (SPEC T17/acceptance): Finish/Restore never delete, pairs together (V1/V2)."""
+
+import os
+from pathlib import Path
+
+import pytest
+
+from shotsift.core.discover import discover
+from shotsift.library.moves import MovesError, finish, restore
+from shotsift.library.session import SessionStore
+from tests.helpers import sha256_listing, write_pair
+
+
+def _setup(tmp_path: Path):
+    folder = tmp_path / "DCIM" / "100CANON"
+    write_pair(folder, "IMG_0001")
+    write_pair(folder, "IMG_0002")
+    store = SessionStore(tmp_path / "db.sqlite")
+    sid = store.create_session(str(tmp_path))
+    photos = []
+    for p in discover(tmp_path / "DCIM"):
+        row = {
+            "pid": p.pid,
+            "folder": p.folder,
+            "name": p.name,
+            "kind": p.kind,
+            "raw_path": p.raw_path,
+            "jpeg_path": p.jpeg_path,
+            "other_path": p.other_path,
+            "primary_path": p.primary_path,
+            "paths": p.paths,
+            "rejected": p.name == "IMG_0001",
+            "moved": False,
+            "rating": None,
+        }
+        photos.append(row)
+    return store, sid, photos, tmp_path / "DCIM"
+
+
+def test_finish_moves_pair_together_and_writes_manifest(tmp_path: Path):
+    store, sid, photos, dcim = _setup(tmp_path)
+    result = finish(store, sid, photos)
+    rejected_dir = dcim / "100CANON" / "_rejected"
+    assert (rejected_dir / "IMG_0001.CR3").exists()
+    assert (rejected_dir / "IMG_0001.JPG").exists()
+    assert not (dcim / "100CANON" / "IMG_0001.CR3").exists()
+    assert (dcim / "100CANON" / "IMG_0002.CR3").exists()  # untouched
+    txt = (rejected_dir / "SHOTSIFT-REJECTED.txt").read_text()
+    assert "IMG_0001.CR3" in txt
+    assert result["moved_files"] == 2
+    store.close()
+
+
+def test_restore_round_trip_byte_identical_and_idempotent(tmp_path: Path):
+    store, sid, photos, dcim = _setup(tmp_path)
+    before = sha256_listing(dcim)
+    finish(store, sid, photos)
+    first = restore(store, sid)
+    assert first["restored_files"] == 2
+    after = sha256_listing(dcim)
+    # Same photo files back in place with identical bytes (the manifest txt remains).
+    for rel, digest in before.items():
+        assert after[rel] == digest, rel
+    second = restore(store, sid)
+    assert second["restored_files"] == 0  # idempotent
+    store.close()
+
+
+def test_finish_name_clash_suffixes_never_overwrites(tmp_path: Path):
+    store, sid, photos, dcim = _setup(tmp_path)
+    rejected_dir = dcim / "100CANON" / "_rejected"
+    rejected_dir.mkdir(parents=True)
+    sentinel = rejected_dir / "IMG_0001.JPG"
+    sentinel.write_bytes(b"pre-existing")
+    finish(store, sid, photos)
+    assert sentinel.read_bytes() == b"pre-existing"
+    assert (rejected_dir / "IMG_0001-2.JPG").exists()
+    assert (rejected_dir / "IMG_0001.CR3").exists()
+    store.close()
+
+
+def test_finish_readonly_folder_errors_cleanly(tmp_path: Path):
+    store, sid, photos, dcim = _setup(tmp_path)
+    src_dir = dcim / "100CANON"
+    before = sha256_listing(dcim)
+    os.chmod(src_dir, 0o500)
+    try:
+        with pytest.raises(MovesError, match="read-only"):
+            finish(store, sid, photos)
+    finally:
+        os.chmod(src_dir, 0o700)
+    assert sha256_listing(dcim) == before  # no half-move
+    store.close()

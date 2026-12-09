@@ -1,7 +1,0 @@
-# Allow-list: only what the image needs.
-*
-!requirements.txt
-!src/
-!models/
-**/__pycache__
-**/*.pyc

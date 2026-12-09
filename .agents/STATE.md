@@ -1,33 +1,24 @@
 # Current State
 
-**Read order for v0.3:** `SPEC.md` (authoritative, APPROVED) →
-`.agents/handoffs/2026-12-09-shotsift-v03-tickets.md` (T1–T24 detail) →
+**Read order for v0.3:** `SPEC.md` (authoritative; T1–T20, T23, T24 done, T21/T22 pending CI
+verification) -> `.agents/handoffs/2026-12-09-shotsift-v03-tickets.md` ->
 `.agents/handoffs/2026-12-09-shotsift-v03-acceptance.md` (evaluator protocol).
-`PLAN.md` top section is the human summary (decisions + links); v0.2 history below it is kept.
+Build evidence: `PLAN.md` v0.3 build log; machine-readable gate: `reports/acceptance-2026-12-09-linux.md`.
 
-- v0.3 spec/tickets/acceptance written 2026-12-09, **not built yet**. Next ticket is **T1**
-  (reorganise into the `shotsift/` package, archive Stage I, remove Docker/compose/deploy/auth/upload).
-  **Waiting on Bryan's go-ahead to start T1.**
-- Waiting on Bryan (optional, does not block early tickets): real Canon RAW files from his
-  bodies in `tests/fixtures/raw/local/` (gitignored) for the `-m raw` corpus alongside the
-  CC0 samples from raw.pixls.us.
-- Executing agent: follow `build --next` against `SPEC.md` §T, test-first (red → green logged
-  in `PLAN.md`), update this file with every commit, read back before claiming done.
-  Fleet default is Herdr shared-main with a Codex `gpt-5.6-terra` lead.
-- Evaluator agent: a different agent from the builder, fresh session, clean clone of
-  `origin/main`; runs the acceptance protocol and reports PASS / FAIL / BLOCKED. It never fixes code.
-
-- App today (v0.2): ShotSift web app (FastAPI + SQLite + vanilla JS) on top of the culling engine.
-  Plan, epics, stories and red/green log in `PLAN.md` (v0.2 history section).
-- Runs on demand on L390 (dev box) via `scripts/deploy.sh` (container `shotsift`, Tailscale-only
-  bind, access token in the gitignored `.env` on L390). Not on 3410 (Bryan 2026-12-09: no
-  production server needed). Stop with `docker stop shotsift`; start with `docker start shotsift`.
-  The container stays up until v0.3 ships, then it is stopped and removed (SPEC T23).
-- Features: upload → burst grouping and best-of-burst → keyboard culling (1–5, 0/X, arrows) →
-  export original photos in rating folders + `resolve_metadata.csv` for DaVinci Resolve, or XMP
-  sidecars for Lightroom → delete event.
-- Tests: `pytest` 116 pass (93 % coverage, gate 85 %); `-m e2e` 6; `-m perf` 1; `-m smoke` 4
-  against the container; ruff clean. CI: `.github/workflows/ci.yml`.
-- Was next (v0.2): Bryan to try the Resolve import on a real event. If Resolve rejects the CSV headers,
-  export a metadata CSV from Resolve and match its headers in `src/web/export.py`.
-- Open: keyboard culling works on the focused card only; no undo history.
+- v0.3 built 2026-12-09 on L390 and deployed locally: run `.venv/bin/python -m shotsift`
+  (setup via `scripts/setup.sh`; Windows via `scripts/setup.ps1`). Listens on 127.0.0.1
+  only with a per-launch token printed in the startup URL. Data in
+  `~/.local/share/shotsift`, cache in `~/.cache/shotsift` — never on the card.
+- Suites at build: `pytest` 52+ passed (coverage gate 85% on `shotsift/`), `-m e2e` 2,
+  `-m perf` 1 (V13 extrapolated 167s/2000, thumbs 1.04s), `-m raw` 1 (10/10 preview +
+  EXIF; 9/10 16-bit TIFF, Nikon Z9 HE gap = SPEC B1/V14), ruff clean.
+- The L390 v0.2 container and images are removed. There is no server/Docker/app to stop.
+- Pending: (1) Windows CI green for T21/T22 (check the run on the build commit);
+  (2) independent evaluator-agent acceptance run per the protocol (builder-run harness
+  report exists; evaluator must be a different agent in a fresh session);
+  (3) Bryan's real Canon RAW samples in `tests/fixtures/raw/local/` (optional, gitignored);
+  (4) Bryan to try a real card end-to-end (cull -> Finish -> export into Resolve 21).
+- Executing-agent rules stand: follow SPEC §T, test-first, STATE updated per commit,
+  read back before claiming done. Fleet default: Herdr shared-main, Codex terra lead.
+- Known limits: macOS untested; no taste model/Hailo (deferred, as in v0.2);
+  Nikon HE TIFFs await a LibRaw version that decodes them (exports record the failure).

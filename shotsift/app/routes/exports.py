@@ -1,0 +1,101 @@
+"""Exports API (SPEC C2/T18-T20): background export job + single-source docs (V9)."""
+
+from __future__ import annotations
+
+import threading
+
+from fastapi import APIRouter, Request
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel
+
+from ...export.copy import run_export
+from ...export.docs import EXPORT_DOCS_BLOCK, export_docs_text
+
+router = APIRouter()
+
+
+class ExportBody(BaseModel):
+    session_id: int | None = None
+    dest: str
+    event_name: str = "event"
+    min_rating: int = 3
+    kinds: str = "both"
+    resolve_mode: str = "auto"
+    xmp: bool = False
+
+
+def _start(request: Request, session_id: int, body: ExportBody) -> dict:
+    app = request.app
+    store = app.state.store
+    photos = store.all_photos(session_id)
+    with app.state.exports_lock:
+        export_id = app.state.next_export_id
+        app.state.next_export_id += 1
+        app.state.exports[export_id] = {
+            "id": export_id,
+            "session_id": session_id,
+            "status": "running",
+            "done": 0,
+            "total": 0,
+            "current": "",
+            "result": None,
+            "error": "",
+        }
+
+    def progress(done: int, total: int, current: str) -> None:
+        with app.state.exports_lock:
+            job = app.state.exports[export_id]
+            job.update(done=done, total=total, current=current)
+
+    def run() -> None:
+        try:
+            result = run_export(
+                photos,
+                body.dest,
+                body.event_name,
+                min_rating=body.min_rating,
+                kinds=body.kinds,
+                resolve_mode=body.resolve_mode,
+                xmp=body.xmp,
+                progress=progress,
+            )
+            with app.state.exports_lock:
+                app.state.exports[export_id].update(status="done", result=result)
+        except Exception as exc:  # noqa: BLE001 - surfaced in job state
+            with app.state.exports_lock:
+                app.state.exports[export_id].update(status="error", error=str(exc))
+
+    threading.Thread(target=run, daemon=True).start()
+    return app.state.exports[export_id]
+
+
+@router.post("/api/exports")
+def create_export(request: Request, body: ExportBody):
+    if body.session_id is None:
+        return JSONResponse({"error": "session_id is required"}, status_code=400)
+    if request.app.state.store.get_session(body.session_id) is None:
+        return JSONResponse({"error": "session not found"}, status_code=404)
+    if not body.dest:
+        return JSONResponse({"error": "dest is required"}, status_code=400)
+    return _start(request, body.session_id, body)
+
+
+@router.post("/api/sessions/{session_id}/exports")
+def create_session_export(request: Request, session_id: int, body: ExportBody):
+    if request.app.state.store.get_session(session_id) is None:
+        return JSONResponse({"error": "session not found"}, status_code=404)
+    return _start(request, session_id, body)
+
+
+@router.get("/api/exports/{export_id}")
+def get_export(request: Request, export_id: int):
+    with request.app.state.exports_lock:
+        job = request.app.state.exports.get(export_id)
+    if job is None:
+        return JSONResponse({"error": "export not found"}, status_code=404)
+    return job
+
+
+@router.get("/api/export-docs")
+def export_docs(request: Request, kind: str = "both"):
+    return {"kind": kind, "text": export_docs_text(kind), "block": EXPORT_DOCS_BLOCK}

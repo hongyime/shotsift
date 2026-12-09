@@ -1,0 +1,35 @@
+// Compare view (SPEC T15): current burst side by side; keys rate the highlighted frame.
+import { el, pidUrl, S, visiblePhotos } from "./api.js";
+import { starsText } from "./grid.js";
+
+export function burstPhotos() {
+  const list = visiblePhotos();
+  const current = list[S.current];
+  if (!current) return [];
+  const burst = list.filter((p) => p.burst_id === current.burst_id);
+  return burst.length > 1 ? burst : [current];
+}
+
+export function renderCompare() {
+  const burst = burstPhotos();
+  const row = document.getElementById("compareRow");
+  row.replaceChildren();
+  burst.forEach((photo, i) => {
+    const frame = el("div", null, "compareFrame" + (i === S.compareIndex ? " highlight" : ""));
+    const img = el("img", null);
+    img.alt = photo.name + " preview";
+    img.src = pidUrl(S.sessionId, photo.pid, "preview");
+    img.onerror = () => { img.alt = "no preview"; };
+    img.addEventListener("click", () => { S.compareIndex = i; renderCompare(); });
+    frame.appendChild(img);
+    const label = el("div", null);
+    label.appendChild(document.createTextNode(
+      `${photo.name} · ${starsText(photo.rating)}${photo.ai_best ? " · AI best" : ""}${photo.rejected ? " · rejected" : ""}`));
+    frame.appendChild(label);
+    row.appendChild(frame);
+  });
+  const meta = document.getElementById("compareMeta");
+  meta.textContent = burst.length > 1
+    ? `Burst of ${burst.length} — arrows move highlight, 1–5 rate it.`
+    : "Single photo (no burst) — rate with 1–5.";
+}

@@ -1,9 +1,21 @@
 [project]
 name = "shotsift"
-version = "0.2.0"
-description = "Edge AI photo culling for event photographers, with a LAN web app."
+version = "0.3.0"
+description = "Local photo culling app: reads the SD card in place, AI suggests, you decide."
 requires-python = ">=3.11"
 license = "Apache-2.0"
+dependencies = [
+  "opencv-python-headless>=4.8.0",
+  "numpy>=1.24.0",
+  "Pillow>=10.0.0",
+  "fastapi>=0.115.0",
+  "uvicorn>=0.30.0",
+  "rawpy>=0.27",
+  "pyexiv2>=2.14",
+]
+
+[project.scripts]
+shotsift = "shotsift.cli:main"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -12,20 +24,20 @@ addopts = [
   "-ra",
   "--strict-markers",
   "--import-mode=importlib",
-  "-m", "not e2e and not smoke and not perf",
-  "--cov=src",
+  "-m", "not e2e and not perf and not raw",
+  "--cov=shotsift",
   "--cov-report=term-missing:skip-covered",
 ]
 markers = [
   "e2e: browser end-to-end tests against a real server (pytest -m e2e --no-cov)",
-  "smoke: smoke tests against a running deployment; needs SHOTSIFT_BASE_URL (pytest -m smoke --no-cov)",
   "perf: performance budget tests (pytest -m perf --no-cov)",
+  "raw: RAW compatibility tests against the fetched corpus (scripts/fetch_raw_samples.py; pytest -m raw --no-cov)",
 ]
 filterwarnings = ["ignore:Using `httpx` with `starlette.testclient`"]
 
 [tool.coverage.run]
 branch = true
-source = ["src"]
+source = ["shotsift"]
 
 [tool.coverage.report]
 fail_under = 85
@@ -34,7 +46,7 @@ show_missing = true
 [tool.ruff]
 line-length = 110
 target-version = "py311"
-extend-exclude = ["venv", ".venv", "deck", "demo"]
+extend-exclude = ["venv", ".venv", "archive"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "S", "SIM"]
@@ -42,3 +54,4 @@ ignore = ["S101", "UP031", "SIM108"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S", "B011"]
+"scripts/**" = ["S"]

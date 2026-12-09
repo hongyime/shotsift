@@ -1,0 +1,42 @@
+"""Thumbnail/preview cache (SPEC T8): keyed by path+size+mtime, in user cache dir."""
+
+from __future__ import annotations
+
+import hashlib
+from pathlib import Path
+
+from ..core.preview import preview_jpeg_bytes
+
+THUMB_PX = 400
+PREVIEW_PX = 2048
+
+
+def cache_key(path: str | Path, max_px: int) -> str:
+    p = Path(path)
+    try:
+        st = p.stat()
+        stamp = f"{p}|{st.st_size}|{int(st.st_mtime)}|{max_px}"
+    except OSError:
+        stamp = f"{p}|missing|{max_px}"
+    return hashlib.sha256(stamp.encode("utf-8", "surrogatepass")).hexdigest()
+
+
+class DerivativeCache:
+    def __init__(self, cache_root: str | Path) -> None:
+        self.root = Path(cache_root)
+
+    def _path(self, source: str | Path, max_px: int, kind: str) -> Path:
+        return self.root / kind / f"{cache_key(source, max_px)}.jpg"
+
+    def get(self, source: str | Path, max_px: int):
+        """Cached JPEG path for source at max_px, generating if stale/missing. None on failure."""
+        kind = "thumbs" if max_px <= THUMB_PX else "previews"
+        dest = self._path(source, max_px, kind)
+        if dest.exists():
+            return dest
+        data = preview_jpeg_bytes(source, max_px=max_px)
+        if data is None:
+            return None
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(data)
+        return dest

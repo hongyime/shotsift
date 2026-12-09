@@ -1,0 +1,37 @@
+// Loupe view (SPEC T14): big preview + filmstrip, Z zoom, auto-advance.
+import { el, pidUrl, S, visiblePhotos } from "./api.js";
+import { starsText } from "./grid.js";
+
+export function renderLoupe() {
+  const list = visiblePhotos();
+  const photo = list[S.current];
+  const wrap = document.getElementById("loupeMain");
+  const img = document.getElementById("loupeImg");
+  document.getElementById("loupeView").hidden = false;
+  if (!photo) { img.alt = "no photo"; return; }
+  img.src = pidUrl(S.sessionId, photo.pid, "preview");
+  img.alt = photo.name + " preview";
+  img.onerror = () => { img.removeAttribute("src"); img.alt = "no preview"; };
+
+  const meta = document.getElementById("loupeMeta");
+  meta.replaceChildren();
+  meta.appendChild(document.createTextNode(
+    `${photo.name} · ${photo.kind} · ${photo.make || ""} ${photo.model || ""} · ` +
+    `${photo.captured_at || "no capture time"} · rating ${starsText(photo.rating)}` +
+    (photo.ai_hint ? ` · AI: ${photo.ai_hint}` : "") + (photo.rejected ? " · rejected" : "")));
+
+  const strip = document.getElementById("filmstrip");
+  strip.replaceChildren();
+  list.forEach((p, i) => {
+    const t = el("img", null, i === S.current ? "current" : "");
+    t.alt = p.name + " thumbnail";
+    t.src = pidUrl(S.sessionId, p.pid, "thumb");
+    t.onerror = () => t.remove();
+    t.addEventListener("click", () => { S.current = i; renderLoupe(); });
+    strip.appendChild(t);
+  });
+}
+
+export function toggleZoom() {
+  document.getElementById("loupeMain").classList.toggle("zoomed");
+}
