@@ -286,3 +286,82 @@ Canon RAW files in `tests/fixtures/raw/local/` (optional, gitignored) when he ca
   - Runnable on L390 and in Windows CI (T22) with identical output shape.
 - **Acceptance:** harness runs green on a known-good tree on both OSes and produces the report; deliberately breaking a test makes it exit non-zero with FAIL in the report.
 - **Done when:** the evaluator agent can produce the acceptance verdict by running one command (plus the manual protocol steps).
+
+---
+
+## Specced improvements T25–T33 (added 2026-12-09; detail in verification backlog)
+
+Source: SPEC.md G9–G10, C7–C11, V15–V23 and `.agents/handoffs/2026-12-09-v03-verification-backlog.md`
+(priority/owner/order). One session each, test-first as before.
+
+### T25 — Score cache keyed by (path, size, mtime)
+
+- **Depends on:** — (T6 pipeline)
+- **Files:** `shotsift/library/score_cache.py` (new), `shotsift/core/pipeline.py`, `tests/unit/`, `tests/integration/`
+- **Do:** SQLite or JSONL cache in the user data dir keyed by (absolute path, size, mtime_ns) storing meta + scores + dhash; `_score_one` checks it before decode/detect; burst grouping/suggest still run over the full set (cache stores per-photo inputs, not burst outcomes). Eviction: none (scores are small); offer via T32 later.
+- **Acceptance:** V15 tests — spy counts decode/detect calls: unchanged folder second scan = 0 calls, identical ScoredPhotos; touch one file (size or mtime) → exactly that photo rescored.
+- **Done when:** rescan of the 10-photo samples folder completes without launching the detector pool work.
+
+### T26 — True resume (session UI state, C8)
+
+- **Depends on:** T27 (selection model it persists)
+- **Files:** `shotsift/library/session.py` (state columns), `shotsift/app/routes/sessions.py`, `shotsift/app/static/js/app.js`, `tests/integration/`, `tests/e2e/`
+- **Do:** `POST /api/sessions/{id}/state {current_pid, view, selected_pids}` on every navigation/selection change (debounced); GET session echoes them; UI applies on load. Server-side wins over localStorage (multi-machine safe within the laptop).
+- **Acceptance:** V16 — set state, restart app/store, reopen: same current photo, view, selection; e2e navigates loupe → reload → still loupe at same photo.
+- **Done when:** kill -9 mid-cull, relaunch, resume exactly.
+
+### T27 — Range multi-select + bulk actions (one undo batch)
+
+- **Depends on:** —
+- **Files:** `shotsift/app/static/js/grid.js`, `shotsift/app/static/js/keys.js`, `shotsift/app/static/js/app.js`, `tests/e2e/`
+- **Do:** click = current; shift-click = range from anchor; keyboard shift+arrows extend; Space toggles individual selection in grid. Bulk rate/reject/clear send one `photo_ids` action (existing API) so undo is one batch (V17). Selection count shown in toolbar. AI never rates through this path except accept-ai (V6).
+- **Acceptance:** e2e — select 5 by keyboard, rate 4★, one Ctrl+Z restores all five; selection survives view switch.
+- **Done when:** a burst-range reject is two chords, not five keypresses.
+
+### T28 — Review queue: sort modes + hint presets (C11)
+
+- **Depends on:** —
+- **Files:** `shotsift/app/routes/sessions.py` (`?sort=`), `shotsift/app/static/js/grid.js`, `shotsift/app/static/js/loupe.js`, `shotsift/app/static/js/compare.js`, `tests/integration/`, `tests/e2e/`
+- **Do:** server-side ordering capture|keeper_asc|keeper_desc (pid tie-break); UI toggle + presets (Worst first, Best only, Soft/Blink/Dark/Bright) composing with the hint filter; loupe/compare step in queue order; compare burst membership unchanged (burst_id), order within follows queue.
+- **Acceptance:** V18 tests — deterministic order incl. ties, filters compose; e2e worst-first opens lowest keeper first and loupe-next follows.
+- **Done when:** triaging likely-rejects takes one click + repeated reject key.
+
+### T29 — Export preflight estimate (C7)
+
+- **Depends on:** —
+- **Files:** `shotsift/export/copy.py` (`estimate_export` sharing selection+support logic with `run_export`), `shotsift/app/routes/exports.py`, `shotsift/app/static/js/export.js`, `tests/unit/`
+- **Do:** one shared `plan_export(photos, min_rating, kinds, resolve_mode)` returning work list; estimate = counts by kind, source bytes, TIFF count + `tiff_estimate_bytes` sum. Panel updates live on any option change.
+- **Acceptance:** V19 test — estimate numbers equal the realized export's on fixtures (incl. auto-TIFF decisions); panel shows GB + TIFF count before Start.
+- **Done when:** no export starts without showing its size.
+
+### T30 — Resumable export (export state file)
+
+- **Depends on:** T29 (shared `plan_export`)
+- **Files:** `shotsift/export/copy.py`, `shotsift/app/routes/exports.py`, `tests/integration/`
+- **Do:** write `SHOTSIFT-EXPORT-STATE.json` in the event dir, updated (atomic replace) after each verified file/TIFF: dest relpath, kind, size, sha256-of-source-size at copy time. On rerun, planned items present in state with matching size and dest size are skipped (reported as resumed), the rest copied; manifest always regenerated from the full plan. Foreign files (not in state) still suffix per V5.
+- **Acceptance:** V20 test — inject failure (monkeypatch copy to raise after 2 files), rerun: final tree + manifest byte-identical to uninterrupted run, verified files not recopied (mtime/content spy), foreign clash still `-2`.
+- **Done when:** killing the app mid-TIFF-export and pressing Export again finishes the job.
+
+### T31 — Undo history panel + redo (C9)
+
+- **Depends on:** —
+- **Files:** `shotsift/library/session.py` (redo stack semantics), `shotsift/app/routes/actions.py`, `shotsift/app/static/js/app.js`, `tests/integration/`, `tests/e2e/`
+- **Do:** history endpoint lists batches (action, photo count, time); panel lists them newest-first with Undo-to-here (= repeated undo) and Redo button; new action clears redo stack (V21). Keyboard: Ctrl+Z undo, Ctrl+Shift+Z redo.
+- **Acceptance:** V21 tests — rate A, rate B, undo, redo, undo×2, new action → redo empty; e2e panel flow.
+- **Done when:** a mis-rate three actions ago is fixable without re-culling.
+
+### T32 — Cache management: stats + clear (C10)
+
+- **Depends on:** —
+- **Files:** `shotsift/library/cache.py` (`stats()`, `clear(kind)`), `shotsift/app/routes/cache.py` (new), `shotsift/app/static/index.html` (Settings section), `tests/integration/`
+- **Do:** stats walks thumbs/previews dirs counting files+bytes; clear deletes only that derivative subtree; UI shows MB per kind + clear buttons with confirm. Never touches data dir DB or originals (V22).
+- **Acceptance:** V22 tests — stats bytes == actual disk bytes; clear previews leaves thumbs + DB + a sample original intact and session still loads.
+- **Done when:** Settings shows real cache sizes and clearing is safe by construction.
+
+### T33 — Bounded neighbour preview prefetch
+
+- **Depends on:** T28 (queue order)
+- **Files:** `shotsift/app/static/js/loupe.js`, `shotsift/app/static/js/grid.js`, `shotsift/app/static/js/api.js`, `tests/e2e/`
+- **Do:** after rendering loupe current, prefetch previews for ±3 queue neighbours via `Image()` (HTTP cache); grid prefetches next viewport row's previews at low priority when idle. Bounded window only; no DOM changes (V23/V8).
+- **Acceptance:** e2e network log shows prefetch requests for neighbours and none beyond ±3; stepping loupe is instant from cache; V8 card cap still verified at 2,000 photos.
+- **Done when:** loupe advance stops waiting on preview downloads in the common case.

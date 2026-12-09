@@ -47,6 +47,8 @@ docs/
 reports/*
 !reports/acceptance-*.md
 !reports/acceptance-*.json
+!reports/screenshots/
+!reports/screenshots/**
 
 # RAW corpus: downloaded on demand, never committed (SPEC T5)
 tests/fixtures/raw/
