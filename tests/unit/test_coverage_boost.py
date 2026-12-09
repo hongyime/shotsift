@@ -46,6 +46,7 @@ def test_paths_env_and_linux_defaults(monkeypatch, tmp_path: Path):
     monkeypatch.delenv("XDG_CACHE_HOME", raising=False)
     monkeypatch.setattr(sys, "platform", "linux")
     monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))  # Path.home() on Windows uses this
     assert data_dir() == tmp_path / ".local" / "share" / "shotsift"
     assert cache_dir() == tmp_path / ".cache" / "shotsift"
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "xdg"))

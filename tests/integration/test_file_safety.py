@@ -1,6 +1,5 @@
 """File-safety (SPEC T17/acceptance): Finish/Restore never delete, pairs together (V1/V2)."""
 
-import os
 from pathlib import Path
 
 import pytest
@@ -79,15 +78,15 @@ def test_finish_name_clash_suffixes_never_overwrites(tmp_path: Path):
     store.close()
 
 
-def test_finish_readonly_folder_errors_cleanly(tmp_path: Path):
+def test_finish_readonly_folder_errors_cleanly(tmp_path: Path, monkeypatch):
     store, sid, photos, dcim = _setup(tmp_path)
-    src_dir = dcim / "100CANON"
     before = sha256_listing(dcim)
-    os.chmod(src_dir, 0o500)
-    try:
-        with pytest.raises(MovesError, match="read-only"):
-            finish(store, sid, photos)
-    finally:
-        os.chmod(src_dir, 0o700)
+    # Simulate read-only deterministically: chmod semantics differ on Windows,
+    # where directory read-only bits are not enforced the same way.
+    import shotsift.library.moves as moves_mod
+
+    monkeypatch.setattr(moves_mod.os, "access", lambda p, mode: False)
+    with pytest.raises(MovesError, match="read-only"):
+        finish(store, sid, photos)
     assert sha256_listing(dcim) == before  # no half-move
     store.close()
