@@ -26,8 +26,9 @@
 | AI behaviour | Suggest, I decide: photos start unrated; AI shows hints (best of burst, soft, blink, dark, bright); "Accept AI picks" applies them in bulk |
 | Reject | Marks only while culling; **Finish** moves rejected files (both halves of a pair) into `_rejected/` beside them; reversible |
 | Review views | Grid, Loupe (big photo + filmstrip) and burst Compare, switchable with `G` / `L` / `C` |
-| Export | Choose RAW / JPEG / both per export and a minimum rating; the destination folder is picked each time; copies into `<dest>/<event>/<N stars>/`; no zip |
+| Export | Choose RAW / JPEG / both per export and a minimum rating; the destination folder is picked each time; copies into `<dest>/<event>/<N stars>/`; no zip. Bodies Resolve can't open also get a flat **16-bit TIFF** (LibRaw) beside the RAW (Bryan, 2026-12-09) |
 | Grading target | DaVinci Resolve 21 Photo page (opens CR3, NEF, RAF, RW2; Sony ARW only on newer bodies). Its stars live in the Resolve project and XMP is not confirmed, so rating folders carry the cull |
+| RAW test bodies | All LibRaw-supported models must work. Automated compatibility tests cover Canon first (CR2/CR3 incl. C-RAW), then Sony ARW, Nikon NEF, Fujifilm RAF, and phone/drone DNG (Bryan, 2026-12-09) |
 | L390 upload server | **Removed**: Docker, compose, token auth, `deploy.sh`, upload flow. The running container stays until v0.3 ships, then it is stopped |
 | Stage I material | Moved to `archive/stage1-submission/` |
 
@@ -40,45 +41,20 @@
 - XMP sidecars: optional checkbox on export, for darktable / Capture One / digiKam; Resolve ignores them.
 - `Finish` also offers "Restore rejects", which moves files back out of `_rejected/`.
 
-### Epics and user stories (v0.3)
+### Authoritative build documents (2026-12-09)
 
-| ID | Story | Acceptance criteria |
+**Status: spec written, not built.** Bryan's go-ahead to start building (ticket T1) is the gate.
+
+| File | Reader | Purpose |
 |---|---|---|
-| **L1 Open a card** | | |
-| L1.1 | As a photographer I open a card folder and see thumbnails fast. | Folder browser shows removable drives first; on open, the first screen of thumbnails appears in < 5 s for 2,000 photos; scoring continues in the background with progress "n / N". |
-| L1.2 | RAW, RAW+JPEG and JPEG-only cards all work. | Pairs merge on base name; RAW-only uses the embedded preview; each photo shows a badge `RAW`, `JPG` or `RAW+JPG`. |
-| L1.3 | Re-opening a card resumes my cull. | Ratings, rejects and view position restored for the same folder. |
-| **L2 Fast scoring** | | |
-| L2.1 | 2,000 photos are scored within 5 minutes on the laptop. | Reduced-size decode (JPEG draft / embedded preview), face detection at ≤ 1,280 px, multiprocessing across cores; perf test uses **real-size** 24 MP fixtures. |
-| L2.2 | Bursts are found even when capture time is missing. | Falls back to file order plus visual similarity; capture time from EXIF when present. |
-| **L3 Review UX** | | |
-| L3.1 | Grid view scrolls smoothly at 2,000 photos. | Virtualised grid (≤ ~200 DOM cards); 60 fps scroll; lazy thumbnails. |
-| L3.2 | Loupe view: one big photo + filmstrip. | `L`/`Space` opens it; `1`–`5` rate, `0`/`X` reject, auto-advance toggle, `Z` zoom to 100 % to check eyes/focus. |
-| L3.3 | Compare view picks the burst winner. | `C` shows the current burst side by side; arrows move, `1`–`5` rate the highlighted frame. |
-| L3.4 | AI suggests, I decide. | Photos start unrated; hint chips (Best, Soft, Blink, Dark, Bright); "Accept AI picks" bulk-applies; filter by hint. |
-| L3.5 | Undo and a shortcut cheat sheet. | `Ctrl+Z` undoes the last rating/reject; `?` shows every key. |
-| **L4 Finish and export** | | |
-| L4.1 | Finish moves rejects aside, reversibly. | Confirmation shows counts; RAW+JPEG halves move together into `_rejected/`; "Restore rejects" moves them back; never deletes. |
-| L4.2 | Export keepers for Resolve 21. | Pick destination, min rating, RAW/JPEG/both; copies (with progress) into `<dest>/<event>/<N stars>/`; writes `SHOTSIFT-EXPORT.txt` + `manifest.csv`; verifies the copy by file size. |
-| L4.3 | Every export type is documented in three places. | In-app "What's in this export?" panel next to each export button; a README written into each export folder; the README "Exports" section. All three come from one source text. |
-| **L5 Install and run** | | |
-| L5.1 | One-time setup on Windows and Debian. | `scripts/setup.ps1` / `scripts/setup.sh` create the venv and a desktop shortcut; `shotsift` launcher opens the browser at a free localhost port. |
-| L5.2 | The app never listens on the network. | Binds `127.0.0.1` only; test asserts it. |
-| **L6 Codebase** | | |
-| L6.1 | Files are neatly organised. | `src/` → `shotsift/` package: `core/` (ingest, raw, vision, scoring, pipeline), `library/` (sessions, pairing, file moves), `export/`, `app/` (local server, routes, `static/`), `cli.py`; Stage I material → `archive/stage1-submission/`; Docker/deploy/auth removed. |
-| L6.2 | CI proves Windows and Linux. | Test matrix on `ubuntu-latest` + `windows-latest`; e2e on Linux. |
+| `SPEC.md` | builder agent | Authoritative v0.3 spec (§G/§C/§I/§T/§B), status APPROVED; `build --next` executes §T |
+| `.agents/handoffs/2026-12-09-shotsift-v03-tickets.md` | builder agent | T1–T24 detail: Depends on / Files / Do / Acceptance / Done when |
+| `.agents/handoffs/2026-12-09-shotsift-v03-acceptance.md` | evaluator agent (not the builder) | Final evaluation/test protocol, evidence to capture, PASS/FAIL/BLOCKED rules |
 
-### Test additions (v0.3)
-
-- **Real-size perf fixtures**: generated 24 MP JPEGs. The perf budget is checked against 2,000-photo extrapolation, not 1080p.
-- **RAW**: unit tests mock LibRaw; an optional `-m raw` test runs on real RAW files from `tests/fixtures/raw/` (gitignored, supplied locally).
-- **File-safety tests**: Finish/Restore never deletes, keeps pairs together, survives name clashes and read-only cards, and is idempotent.
-- **E2E**: open folder → grid → loupe keys → compare → accept AI → finish → export to a temp folder → verify files and README.
-- **Visual check**: screenshot review with real sample photos at each UI milestone.
-
-### Open question
-
-- Camera bodies used (Canon / Nikon / Sony / Fuji). This decides which RAW formats to test first and whether Resolve can open Sony ARW from those bodies.
+The L1–L6 epics/stories and test additions that stood here are superseded by `SPEC.md`
+(§G goals, §I invariants V1–V13, §T tasks T1–T24) and the acceptance protocol above.
+The earlier open question (which camera bodies) is resolved: all LibRaw-supported
+models; test corpus Canon, Sony, Nikon, Fujifilm, phone/drone DNG — see Decisions.
 
 ---
 
