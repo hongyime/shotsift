@@ -111,5 +111,5 @@ def test_docs_single_source(tmp_path: Path):
         kinds="jpeg",
         resolve_mode="never",
     )
-    folder_txt = (tmp_path / "out" / "evt" / "SHOTSIFT-EXPORT.txt").read_text()
+    folder_txt = (tmp_path / "out" / "evt" / "SHOTSIFT-EXPORT.txt").read_text(encoding="utf-8")
     assert EXPORT_DOCS_BLOCK in folder_txt
