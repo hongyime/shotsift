@@ -98,7 +98,7 @@ def test_docs_single_source(tmp_path: Path):
     # V9: API text / folder txt / README all contain the canonical block.
     text = export_docs_text("both")
     assert EXPORT_DOCS_BLOCK in text
-    readme = Path("README.md").read_text()
+    readme = Path("README.md").read_text(encoding="utf-8")  # cp1252 default on Windows would mangle it
     assert EXPORT_DOCS_BLOCK in readme
     # Written into an export folder verbatim (minus the kind note line).
     src_dir = tmp_path / "card"
