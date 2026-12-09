@@ -1,0 +1,14 @@
+# DaVinci Resolve 21 Photo page RAW support (SPEC T19/V10).
+# Verified 2026-12-09 against Blackmagic Design's Resolve 21 documentation:
+#   https://documents.blackmagicdesign.com/SupportNotes/DaVinci_Resolve_21_New_Features_Guide.pdf
+# Native stills formats on the Photo page: CR3, NEF, RAF, RW2, ProRAW (DNG).
+# Sony ARW: only newer bodies (a7 IV / a7R V class and later) — listed models
+# match by substring against make+model. Anything unlisted is treated as
+# unsupported in `auto` mode and also gets a 16-bit TIFF (V10).
+
+native_formats = ["cr3", "nef", "raf", "rw2", "dng"]
+
+supported_models = [
+    "a7 iv", "ilce-7m4", "a7 r v", "ilce-7rm5", "a7c ii", "a7cr", "ilce-7cr", "a9 iii",
+    "z 8", "z 9", "z f", "z6iii", "z6 iii",
+]

@@ -42,8 +42,8 @@ skills-lock.json
 docs/
 # End AI / editor dot directories (managed via sourcerepo)
 
-# Runtime data and test reports
-data/
+# Runtime data and test reports (root only; shotsift/export/data/ is package data)
+/data/
 reports/*
 !reports/acceptance-*.md
 !reports/acceptance-*.json

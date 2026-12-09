@@ -129,7 +129,12 @@ def score_photos(
     raw_results: list[dict[str, Any]] = []
     if use_pool and workers > 1 and total > 4:
         try:
-            with ProcessPoolExecutor(max_workers=workers, initializer=_worker_init) as ex:
+            import multiprocessing
+
+            # spawn (not fork): fork after OpenCV/pytest threads can deadlock
+            # the child; spawn is also the only option on Windows.
+            ctx = multiprocessing.get_context("spawn")
+            with ProcessPoolExecutor(max_workers=workers, initializer=_worker_init, mp_context=ctx) as ex:
                 for i, res in enumerate(ex.map(_score_one, photos, chunksize=4), 1):
                     raw_results.append(res)
                     if progress:
