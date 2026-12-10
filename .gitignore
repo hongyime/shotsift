@@ -6,6 +6,28 @@ models/*.onnx
 !models/face_detection_yunet_2023mar.onnx
 .DS_Store
 
+
+# Runtime data and test reports (root only; shotsift/export/data/ is package data)
+/data/
+reports/*
+!reports/acceptance-*.md
+!reports/acceptance-*.json
+!reports/screenshots/
+!reports/screenshots/**
+
+# RAW corpus: downloaded on demand, never committed (SPEC T5)
+tests/fixtures/raw/
+*.cr2
+*.cr3
+*.nef
+*.arw
+*.raf
+*.rw2
+*.orf
+*.dng
+*.pef
+*.srw
+
 # AI / editor dot directories (managed via sourcerepo)
 .*
 !.github/
@@ -41,24 +63,3 @@ skills/
 skills-lock.json
 docs/
 # End AI / editor dot directories (managed via sourcerepo)
-
-# Runtime data and test reports (root only; shotsift/export/data/ is package data)
-/data/
-reports/*
-!reports/acceptance-*.md
-!reports/acceptance-*.json
-!reports/screenshots/
-!reports/screenshots/**
-
-# RAW corpus: downloaded on demand, never committed (SPEC T5)
-tests/fixtures/raw/
-*.cr2
-*.cr3
-*.nef
-*.arw
-*.raf
-*.rw2
-*.orf
-*.dng
-*.pef
-*.srw
