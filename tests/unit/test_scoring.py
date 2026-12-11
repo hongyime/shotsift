@@ -51,6 +51,20 @@ def test_time_burst_grouping():
     assert sorted(len(b) for b in bursts) == [1, 3]
 
 
+def test_v32_burst_span_cap_splits_long_chain():
+    t0 = datetime(2026, 5, 1, 10, 0, 0)
+
+    def meta(s):
+        return PhotoMeta(captured_at=t0 + timedelta(seconds=s), source="pillow", make="Canon", model="R5")
+
+    frames = [_scored(f"s{s}", meta(s)) for s in range(0, 31, 2)]  # 2s gaps, 30s chain
+    bursts = group_bursts(frames)
+    assert len(bursts) == 3
+    for burst in bursts:
+        span = burst[-1].meta.captured_at - burst[0].meta.captured_at
+        assert span <= timedelta(seconds=10)
+
+
 def test_fallback_grouping_sequence_and_dhash():
     # No EXIF capture time (mtime source): adjacent sequences + similar dHash group.
     def m(seq):

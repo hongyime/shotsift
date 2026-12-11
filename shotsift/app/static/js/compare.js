@@ -14,10 +14,15 @@ export function renderCompare() {
   const burst = burstPhotos();
   const row = document.getElementById("compareRow");
   row.replaceChildren();
-  burst.forEach((photo, i) => {
+  const WINDOW = 30; // V32: render only a bounded window around the highlighted frame
+  const lo = Math.max(0, S.compareIndex - WINDOW);
+  const hi = Math.min(burst.length - 1, S.compareIndex + WINDOW);
+  for (let i = lo; i <= hi; i++) {
+    const photo = burst[i];
     const frame = el("div", null, "compareFrame" + (i === S.compareIndex ? " highlight" : ""));
     const img = el("img", null);
     img.alt = photo.name + " preview";
+    img.loading = "lazy";
     img.src = pidUrl(S.sessionId, photo.pid, "preview");
     img.onerror = () => { img.alt = "no preview"; };
     img.addEventListener("click", () => { S.compareIndex = i; renderCompare(); });
@@ -27,9 +32,9 @@ export function renderCompare() {
       `${photo.name} · ${starsText(photo.rating)}${photo.ai_best ? " · AI best" : ""}${photo.rejected ? " · rejected" : ""}`));
     frame.appendChild(label);
     row.appendChild(frame);
-  });
+  }
   const meta = document.getElementById("compareMeta");
   meta.textContent = burst.length > 1
-    ? `Burst of ${burst.length} — arrows move highlight, 1–5 rate it.`
+    ? `Burst of ${burst.length} — arrows move highlight, 1–5 rate it.${hi - lo + 1 < burst.length ? ` Showing frames ${lo + 1}–${hi + 1}.` : ""}`
     : "Single photo (no burst) — rate with 1–5.";
 }

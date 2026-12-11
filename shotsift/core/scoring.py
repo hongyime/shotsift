@@ -18,6 +18,7 @@ from .metadata import PhotoMeta
 from .vision import FaceResult
 
 BURST_WINDOW = timedelta(seconds=3)
+BURST_MAX_SPAN = timedelta(seconds=10)  # a held shutter chain splits into multiple bursts (V32)
 KEEPER_THRESHOLD = 0.55
 DHASH_DISTANCE_MAX = 10  # Hamming distance (of 64) for "same burst" neighbours
 
@@ -80,7 +81,11 @@ def group_bursts(scored: list[ScoredPhoto]) -> list[list[ScoredPhoto]]:
         timed.sort(key=lambda s: s.meta.captured_at)  # type: ignore[arg-type]
         current: list[ScoredPhoto] = []
         for s in timed:
-            if current and (s.meta.captured_at - current[-1].meta.captured_at) <= BURST_WINDOW:  # type: ignore[operator]
+            if (
+                current
+                and (s.meta.captured_at - current[-1].meta.captured_at) <= BURST_WINDOW  # type: ignore[operator]
+                and (s.meta.captured_at - current[0].meta.captured_at) <= BURST_MAX_SPAN  # type: ignore[operator]
+            ):
                 current.append(s)
                 continue
             if current:
