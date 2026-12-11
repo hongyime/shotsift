@@ -89,6 +89,36 @@ def test_cache_invalidates_on_change(tmp_path: Path):
     assert second.read_bytes() != first.read_bytes()
 
 
+def test_v26_invalid_rate_preserves_redo_and_photos(tmp_path: Path):
+    # Audit B4: an invalid value raised after the redo-clearing DELETE; the
+    # pending delete then committed on the next unrelated write.
+    import pytest
+
+    store, sid, pid = _store_with_photo(tmp_path)
+    store.apply_action(sid, [pid], "rate", 5)
+    store.undo(sid)
+    assert store.get_photo(sid, pid)["rating"] is None
+    with pytest.raises(ValueError):
+        store.apply_action(sid, [pid], "rate", 9)
+    store.set_progress(sid, "done", "done", 1, 1)  # unrelated commit must not persist the wipe
+    assert store.get_photo(sid, pid)["rating"] is None
+    redone = store.redo(sid)
+    assert redone and store.get_photo(sid, pid)["rating"] == 5
+    store.close()
+
+
+def test_v26_duplicate_pid_one_undo_restores_original(tmp_path: Path):
+    # Audit B4: [pid, pid] wrote two action rows; undo oldest-first ended on
+    # the intermediate state (rating stayed 5).
+    store, sid, pid = _store_with_photo(tmp_path)
+    store.apply_action(sid, [pid, pid], "rate", 5)
+    assert store.get_photo(sid, pid)["rating"] == 5
+    store.undo(sid)
+    photo = store.get_photo(sid, pid)
+    assert photo["rating"] is None and photo["rejected"] is False
+    store.close()
+
+
 def test_dhash_high_bit_roundtrips(tmp_path: Path):
     # Regression (found on deploy): dhash >= 2**63 overflowed SQLite INTEGER.
     store = SessionStore(tmp_path / "db.sqlite")

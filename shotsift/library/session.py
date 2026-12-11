@@ -292,40 +292,48 @@ class SessionStore:
     ) -> list[dict[str, Any]]:
         if action not in ("rate", "reject", "clear"):
             raise ValueError(f"unknown action {action!r}")
+        if action == "rate" and (value is None or not (1 <= int(value) <= 5)):
+            raise ValueError("rate requires value 1-5")  # V26: validate before any write/delete
+        rate_value = int(value) if action == "rate" else None
+        pids = list(dict.fromkeys(pids))
         out: list[dict[str, Any]] = []
         with self._lock:
-            self._conn.execute("DELETE FROM actions WHERE session_id=? AND undone=1", (session_id,))
-            batch = self._next_batch(session_id)
-            for pid in pids:
-                row = self._conn.execute(
-                    "SELECT rating, rejected FROM photos WHERE session_id=? AND pid=?", (session_id, pid)
-                ).fetchone()
-                if row is None:
-                    continue
-                prev_rating, prev_rejected = row["rating"], int(row["rejected"])
-                if action == "rate":
-                    if value is None or not (1 <= int(value) <= 5):
-                        raise ValueError("rate requires value 1-5")
-                    new_rating, new_rejected = int(value), 0
-                elif action == "reject":
-                    new_rating, new_rejected = prev_rating, 1
-                else:  # clear
-                    new_rating, new_rejected = None, 0
-                self._conn.execute(
-                    "INSERT INTO actions (session_id,batch,pid,action,value,"
-                    "prev_rating,prev_rejected,created_at)"
-                    " VALUES (?,?,?,?,?,?,?,?)",
-                    (session_id, batch, pid, action, value, prev_rating, prev_rejected, _now()),
-                )
-                self._conn.execute(
-                    "UPDATE photos SET rating=?, rejected=? WHERE session_id=? AND pid=?",
-                    (new_rating, new_rejected, session_id, pid),
-                )
-                photo = self.get_photo(session_id, pid)
-                if photo:
-                    out.append(photo)
-            self._conn.execute("UPDATE sessions SET updated_at=? WHERE id=?", (_now(), session_id))
-            self._conn.commit()
+            try:
+                self._conn.execute("DELETE FROM actions WHERE session_id=? AND undone=1", (session_id,))
+                batch = self._next_batch(session_id)
+                for pid in pids:
+                    row = self._conn.execute(
+                        "SELECT rating, rejected FROM photos WHERE session_id=? AND pid=?",
+                        (session_id, pid),
+                    ).fetchone()
+                    if row is None:
+                        continue
+                    prev_rating, prev_rejected = row["rating"], int(row["rejected"])
+                    if action == "rate":
+                        assert rate_value is not None
+                        new_rating, new_rejected = rate_value, 0
+                    elif action == "reject":
+                        new_rating, new_rejected = prev_rating, 1
+                    else:  # clear
+                        new_rating, new_rejected = None, 0
+                    self._conn.execute(
+                        "INSERT INTO actions (session_id,batch,pid,action,value,"
+                        "prev_rating,prev_rejected,created_at)"
+                        " VALUES (?,?,?,?,?,?,?,?)",
+                        (session_id, batch, pid, action, value, prev_rating, prev_rejected, _now()),
+                    )
+                    self._conn.execute(
+                        "UPDATE photos SET rating=?, rejected=? WHERE session_id=? AND pid=?",
+                        (new_rating, new_rejected, session_id, pid),
+                    )
+                    photo = self.get_photo(session_id, pid)
+                    if photo:
+                        out.append(photo)
+                self._conn.execute("UPDATE sessions SET updated_at=? WHERE id=?", (_now(), session_id))
+                self._conn.commit()
+            except Exception:
+                self._conn.rollback()
+                raise
         return out
 
     def undo(self, session_id: int) -> list[dict[str, Any]]:
@@ -337,9 +345,9 @@ class SessionStore:
                 return []
             batch = int(row["b"])
             rows = self._conn.execute(
-                "SELECT * FROM actions WHERE session_id=? AND batch=? AND undone=0 ORDER BY id",
+                "SELECT * FROM actions WHERE session_id=? AND batch=? AND undone=0 ORDER BY id DESC",
                 (session_id, batch),
-            ).fetchall()
+            ).fetchall()  # V26: newest prev-state first, so a photo ends at its pre-batch state
             out = []
             for r in rows:
                 self._conn.execute(
@@ -371,28 +379,42 @@ class SessionStore:
         out: list[dict[str, Any]] = []
         # One undo batch: emulate via direct updates + action rows.
         with self._lock:
-            self._conn.execute("DELETE FROM actions WHERE session_id=? AND undone=1", (session_id,))
-            batch = self._next_batch(session_id)
-            for pid in pids:
-                row = self._conn.execute(
-                    "SELECT rating, rejected FROM photos WHERE session_id=? AND pid=?", (session_id, pid)
-                ).fetchone()
-                if row is None:
-                    continue
-                stars = max(1, min(5, int(suggested.get(pid, 3) or 3)))
-                self._conn.execute(
-                    "INSERT INTO actions (session_id,batch,pid,action,value,"
-                    "prev_rating,prev_rejected,created_at)"
-                    " VALUES (?,?,?,?,?,?,?,?)",
-                    (session_id, batch, pid, "accept-ai", stars, row["rating"], int(row["rejected"]), _now()),
-                )
-                self._conn.execute(
-                    "UPDATE photos SET rating=? WHERE session_id=? AND pid=?", (stars, session_id, pid)
-                )
-                photo = self.get_photo(session_id, pid)
-                if photo:
-                    out.append(photo)
-            self._conn.commit()
+            try:
+                self._conn.execute("DELETE FROM actions WHERE session_id=? AND undone=1", (session_id,))
+                batch = self._next_batch(session_id)
+                for pid in pids:
+                    row = self._conn.execute(
+                        "SELECT rating, rejected FROM photos WHERE session_id=? AND pid=?",
+                        (session_id, pid),
+                    ).fetchone()
+                    if row is None:
+                        continue
+                    stars = max(1, min(5, int(suggested.get(pid, 3) or 3)))
+                    self._conn.execute(
+                        "INSERT INTO actions (session_id,batch,pid,action,value,"
+                        "prev_rating,prev_rejected,created_at)"
+                        " VALUES (?,?,?,?,?,?,?,?)",
+                        (
+                            session_id,
+                            batch,
+                            pid,
+                            "accept-ai",
+                            stars,
+                            row["rating"],
+                            int(row["rejected"]),
+                            _now(),
+                        ),
+                    )
+                    self._conn.execute(
+                        "UPDATE photos SET rating=? WHERE session_id=? AND pid=?", (stars, session_id, pid)
+                    )
+                    photo = self.get_photo(session_id, pid)
+                    if photo:
+                        out.append(photo)
+                self._conn.commit()
+            except Exception:
+                self._conn.rollback()
+                raise
         return out
 
     def history(self, session_id: int) -> list[dict[str, Any]]:
