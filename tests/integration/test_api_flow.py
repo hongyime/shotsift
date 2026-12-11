@@ -210,6 +210,30 @@ def test_v28_second_open_while_scanning_starts_no_new_scan(client_and_app, card:
         dummy.join(timeout=5)
 
 
+def test_v38_bootstrap_sets_cookie_post_needs_cookie_or_header(client_and_app, card: Path):
+    client, app = client_and_app
+    sid = client.post("/api/sessions", json={"folder": str(card)}).json()["id"]
+    _wait_done(app, sid)
+
+    fresh = TestClient(app, base_url="http://127.0.0.1")
+    denied = fresh.post(f"/api/sessions/{sid}/actions?t={TOKEN}", json={"photo_ids": [], "action": "clear"})
+    assert denied.status_code == 401
+    boot = fresh.get(f"/api/health?t={TOKEN}")
+    assert boot.status_code == 200
+    assert "shotsift_token=" in boot.headers.get("set-cookie", "")
+    assert "httponly" in boot.headers.get("set-cookie", "").lower()
+    allowed = fresh.post(
+        f"/api/sessions/{sid}/actions?t={TOKEN}", json={"photo_ids": [], "action": "clear"}
+    )
+    assert allowed.status_code == 200
+
+
+def test_v38_frontend_carries_no_token_in_urls_or_storage():
+    js = Path("shotsift/app/static/js/api.js").read_text(encoding="utf-8")
+    assert "sessionStorage" not in js
+    assert "?t=" not in js
+
+
 def test_v30_second_export_to_same_dest_is_409(client_and_app, card: Path, tmp_path: Path, monkeypatch):
     import threading
     import time

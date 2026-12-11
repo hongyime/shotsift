@@ -1,6 +1,5 @@
 // Shared state + API client. Names from the server are rendered as text only (V12).
 export const S = {
-  token: new URLSearchParams(location.search).get("t") || sessionStorage.getItem("shotsift-token") || "",
   sessionId: null,
   photos: [],
   view: "grid",
@@ -14,7 +13,8 @@ export const S = {
   sortMode: "capture",
   resumedFor: null,
 };
-if (S.token) sessionStorage.setItem("shotsift-token", S.token);
+// Auth rides the HttpOnly cookie set by the bootstrap response (V38);
+// the token never enters JS storage or URLs.
 {
   const u = new URL(location.href);
   u.searchParams.delete("t");
@@ -29,7 +29,7 @@ export function el(tag, text, cls) {
 }
 
 export async function api(path, opts = {}) {
-  const headers = { "Content-Type": "application/json", "X-Shotsift-Token": S.token, ...(opts.headers || {}) };
+  const headers = { "Content-Type": "application/json", ...(opts.headers || {}) };
   const res = await fetch(path, { ...opts, headers });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || `request failed: ${res.status}`);
@@ -38,7 +38,7 @@ export async function api(path, opts = {}) {
 
 export function pidUrl(sessionId, pid, kind) {
   const encoded = pid.split("/").map(encodeURIComponent).join("/");
-  return `/api/sessions/${sessionId}/photos/${encoded}/${kind}?t=${encodeURIComponent(S.token)}`;
+  return `/api/sessions/${sessionId}/photos/${encoded}/${kind}`;
 }
 
 export function visiblePhotos() {

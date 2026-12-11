@@ -98,10 +98,30 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if request.url.path.startswith("/api/") and host not in _LOCAL_HOSTS:
             return JSONResponse({"error": "Host header rejected"}, status_code=403)
         if request.url.path.startswith("/api/"):
-            token = request.headers.get("x-shotsift-token") or request.query_params.get("t") or ""
-            if not secrets.compare_digest(token, settings.token):
+            def ok(value: str) -> bool:
+                return bool(value) and secrets.compare_digest(value, settings.token)
+
+            query_ok = request.method == "GET" and ok(request.query_params.get("t") or "")
+            authed = (
+                ok(request.headers.get("x-shotsift-token") or "")
+                or ok(request.cookies.get("shotsift_token") or "")
+                or query_ok
+            )
+            if not authed:
                 return JSONResponse({"error": "missing or invalid token"}, status_code=401)
-        return await call_next(request)
+        response = await call_next(request)
+        if request.method == "GET":
+            boot = request.query_params.get("t") or ""
+            have = request.cookies.get("shotsift_token") or ""
+            if (
+                boot
+                and secrets.compare_digest(boot, settings.token)
+                and not secrets.compare_digest(have, settings.token)
+            ):
+                response.set_cookie(
+                    "shotsift_token", settings.token, httponly=True, samesite="strict", path="/"
+                )
+        return response
 
     @app.get("/")
     def index() -> FileResponse:
