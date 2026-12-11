@@ -78,6 +78,71 @@ def test_finish_name_clash_suffixes_never_overwrites(tmp_path: Path):
     store.close()
 
 
+def _setup_db(tmp_path: Path):
+    from shotsift.core.metadata import PhotoMeta
+    from shotsift.core.scoring import ScoredPhoto
+
+    folder = tmp_path / "DCIM" / "100CANON"
+    write_pair(folder, "IMG_0001")
+    write_pair(folder, "IMG_0002")
+    store = SessionStore(tmp_path / "db.sqlite")
+    sid = store.create_session(str(tmp_path / "DCIM"))
+    store.upsert_scored(
+        sid,
+        [
+            ScoredPhoto(photo=p, meta=PhotoMeta(source="pillow"))
+            for p in discover(tmp_path / "DCIM")
+        ],
+    )
+    pid = next(p["pid"] for p in store.all_photos(sid) if p["name"] == "IMG_0001")
+    store.apply_action(sid, [pid], "reject")
+    return store, sid, pid, folder
+
+
+def test_v29_finish_missing_half_reports_error_and_retries(tmp_path: Path):
+    store, sid, pid, dcim = _setup_db(tmp_path)
+    (dcim / "IMG_0001.CR3").unlink()
+    result = finish(store, sid, store.all_photos(sid))
+    assert (dcim / "_rejected" / "IMG_0001.JPG").exists()
+    assert [e["file"] for e in result["errors"]] == ["IMG_0001.CR3"]
+    assert store.get_photo(sid, pid)["moved"] is False
+    # RAW reappears (card reinserted/copied back): retry moves only it, JPG counts as already moved.
+    (dcim / "IMG_0001.CR3").write_bytes(b"faux-raw")
+    result2 = finish(store, sid, store.all_photos(sid))
+    assert result2["errors"] == []
+    assert (dcim / "_rejected" / "IMG_0001.CR3").exists()
+    assert store.get_photo(sid, pid)["moved"] is True
+    store.close()
+
+
+def test_v29_finish_all_missing_never_marks_moved(tmp_path: Path):
+    store, sid, pid, dcim = _setup_db(tmp_path)
+    (dcim / "IMG_0001.CR3").unlink()
+    (dcim / "IMG_0001.JPG").unlink()
+    result = finish(store, sid, store.all_photos(sid))
+    assert result["moved_files"] == 0
+    assert len(result["errors"]) == 2
+    assert store.get_photo(sid, pid)["moved"] is False
+    assert store.pending_finish_moves(sid) == []
+    store.close()
+
+
+def test_v29_restore_missing_dest_stays_pending_and_retries(tmp_path: Path):
+    store, sid, pid, dcim = _setup_db(tmp_path)
+    finish(store, sid, store.all_photos(sid))
+    (dcim / "_rejected" / "IMG_0001.JPG").unlink()
+    result = restore(store, sid)
+    assert [e["file"] for e in result["errors"]] == ["IMG_0001.JPG"]
+    assert (dcim / "IMG_0001.CR3").exists()  # the other half restored
+    pending = store.pending_finish_moves(sid)
+    assert len(pending) == 1 and pending[0]["to_path"].endswith("IMG_0001.JPG")
+    (dcim / "_rejected" / "IMG_0001.JPG").write_bytes(b"back")
+    result2 = restore(store, sid)
+    assert result2["errors"] == [] and result2["restored_files"] == 1
+    assert store.pending_finish_moves(sid) == []
+    store.close()
+
+
 def test_finish_readonly_folder_errors_cleanly(tmp_path: Path, monkeypatch):
     store, sid, photos, dcim = _setup(tmp_path)
     before = sha256_listing(dcim)

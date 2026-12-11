@@ -37,11 +37,20 @@ def finish(store: Any, session_id: int, photos: list[dict[str, Any]]) -> dict[st
             raise MovesError(f"Source folder is read-only, cannot Finish: {d}")
     moved: list[tuple[int, str, str, str]] = []  # move row id, pid, from, to
     rejected_txt: dict[str, list[str]] = {}
+    errors: list[dict[str, str]] = []
+    already = {m["from_path"] for m in store.pending_finish_moves(session_id)}
     try:
         for photo in rejected:
+            complete = bool(photo.get("paths"))
             for src in photo.get("paths", []):
                 src_path = Path(src)
                 if not src_path.exists():
+                    if str(src_path) in already:
+                        continue  # moved by an earlier partial Finish; counts as done (V29 retry)
+                    errors.append(
+                        {"pid": photo["pid"], "file": src_path.name, "error": "source file missing"}
+                    )
+                    complete = False
                     continue
                 dest_dir = src_path.parent / REJECTED_DIRNAME
                 dest_dir.mkdir(parents=True, exist_ok=True)
@@ -49,8 +58,9 @@ def finish(store: Any, session_id: int, photos: list[dict[str, Any]]) -> dict[st
                 shutil.move(str(src_path), str(dest))
                 move_id = store.record_move(session_id, photo["pid"], "finish", str(src_path), str(dest))
                 moved.append((move_id, photo["pid"], str(src_path), str(dest)))
+                already.add(str(src_path))
                 rejected_txt.setdefault(str(dest_dir), []).append(str(src_path))
-            store.set_moved(session_id, photo["pid"], True)
+            store.set_moved(session_id, photo["pid"], complete)
     except Exception as exc:
         # Roll back completed moves; never leave a half-finished Finish.
         for _mid, pid, src, dest in reversed(moved):
@@ -70,6 +80,7 @@ def finish(store: Any, session_id: int, photos: list[dict[str, Any]]) -> dict[st
         "moved_files": len(moved),
         "photos": len({m[1] for m in moved}),
         "rejected_dirs": sorted(rejected_txt),
+        "errors": errors,
     }
 
 
@@ -77,11 +88,12 @@ def restore(store: Any, session_id: int) -> dict[str, Any]:
     """Move finished files back to original paths. Idempotent (no pending moves = no-op)."""
     pending = store.pending_finish_moves(session_id)
     restored = 0
+    errors: list[dict[str, str]] = []
     pids: set[str] = set()
     for move in pending:
         dest, src = Path(move["to_path"]), Path(move["from_path"])
         if not dest.exists():
-            store.mark_restored(move["id"])
+            errors.append({"pid": move["pid"], "file": dest.name, "error": "finished file missing"})
             continue
         src.parent.mkdir(parents=True, exist_ok=True)
         target = _unique_dest(src) if src.exists() else src
@@ -90,4 +102,4 @@ def restore(store: Any, session_id: int) -> dict[str, Any]:
         store.set_moved(session_id, move["pid"], False)
         restored += 1
         pids.add(move["pid"])
-    return {"restored_files": restored, "photos": len(pids)}
+    return {"restored_files": restored, "photos": len(pids), "errors": errors}
