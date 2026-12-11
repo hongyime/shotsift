@@ -12,21 +12,33 @@ def test_cli_helpers_and_main(monkeypatch, tmp_path: Path):
     monkeypatch.setenv("SHOTSIFT_CACHE_DIR", str(tmp_path / "cache"))
     from shotsift import cli
 
-    assert cli._free_port(8123) == 8123
-    assert cli._free_port(0) > 0
+    sock, bound = cli._bind_port(8123)
+    try:
+        assert bound == 8123
+    finally:
+        sock.close()
+    sock, bound = cli._bind_port(0)
+    try:
+        assert bound > 0
+    finally:
+        sock.close()
     args = cli.build_parser().parse_args(["--folder", "/tmp/x", "--no-browser"])
     assert args.folder == "/tmp/x" and args.no_browser and args.port is None
 
     captured = {}
 
-    def fake_run(app, host=None, port=None, log_level=None):
-        captured.update(host=host, port=port, token=app.state.settings.token)
+    def fake_run(app, fd=None, log_level=None, **_kw):
+        captured.update(fd=fd, token=app.state.settings.token)
+        if fd is not None:
+            import os
+
+            os.close(fd)
 
     import uvicorn
 
     monkeypatch.setattr(uvicorn, "run", fake_run)
     assert cli.main(["--no-browser", "--port", "0"]) == 0
-    assert captured["host"] == "127.0.0.1" and captured["port"] > 0 and captured["token"]
+    assert captured["fd"] is not None and captured["token"]
 
 
 def test_main_module_imports():

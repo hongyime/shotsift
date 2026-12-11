@@ -8,6 +8,7 @@ import socket
 import sys
 import threading
 import webbrowser
+from urllib.parse import urlencode
 
 from . import __version__
 from .app.server import Settings, create_app
@@ -15,12 +16,11 @@ from .library.paths import cache_dir as default_cache_dir
 from .library.paths import data_dir as default_data_dir
 
 
-def _free_port(preferred: int | None) -> int:
-    if preferred:
-        return preferred
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-        sock.bind(("127.0.0.1", 0))
-        return int(sock.getsockname()[1])
+def _bind_port(preferred: int | None) -> tuple[socket.socket, int]:
+    """Bind 127.0.0.1 now and keep the socket (V51: no free-port race before serve)."""
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    sock.bind(("127.0.0.1", preferred or 0))
+    return sock, int(sock.getsockname()[1])
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -36,17 +36,22 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     import uvicorn
 
-    port = _free_port(args.port)
+    try:
+        sock, port = _bind_port(args.port)
+    except OSError as exc:
+        print(f"shotsift: cannot bind 127.0.0.1:{args.port}: {exc}", file=sys.stderr)
+        return 2
     token = secrets.token_urlsafe(24)
     settings = Settings(token=token, data_dir=default_data_dir(), cache_dir=default_cache_dir())
     app = create_app(settings)
-    url = f"http://127.0.0.1:{port}/?t={token}"
+    params = {"t": token}
     if args.folder:
-        url += f"&folder={args.folder}"
+        params["folder"] = args.folder
+    url = f"http://127.0.0.1:{port}/?" + urlencode(params)
     print(f"ShotSift  {url}  (Ctrl+C to stop)", flush=True)
     if not args.no_browser:
         threading.Timer(0.6, lambda: webbrowser.open(url)).start()
-    uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")
+    uvicorn.run(app, fd=sock.fileno(), log_level="warning")
     return 0
 
 
