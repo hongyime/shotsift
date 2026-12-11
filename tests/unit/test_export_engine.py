@@ -117,6 +117,83 @@ def test_docs_single_source(tmp_path: Path):
     assert EXPORT_DOCS_BLOCK in folder_txt
 
 
+def test_v24_truncated_tiff_is_regenerated_not_resumed(tmp_path: Path, monkeypatch):
+    import shotsift.export.copy as copy_mod
+
+    calls = []
+
+    def fake_tiff(src, dst):
+        calls.append(dst)
+        Path(dst).parent.mkdir(parents=True, exist_ok=True)
+        Path(dst).write_bytes(b"fake-tiff")
+        return Path(dst)
+
+    monkeypatch.setattr(copy_mod, "make_tiff", fake_tiff)
+    src_dir = tmp_path / "card"
+    raw = src_dir / "DSC0001.ARW"
+    raw.parent.mkdir(parents=True)
+    raw.write_bytes(b"sony-raw")
+    photo = _photo("DSC0001.ARW", 5, raw=str(raw), make="Sony", model="ILCE-7M2")
+    dest = tmp_path / "out"
+    run_export([photo], dest, "evt", min_rating=3, kinds="raw", resolve_mode="auto")
+    tiff = dest / "evt" / "_resolve_tiff" / "5 stars" / "DSC0001.tiff"
+    assert tiff.read_bytes() == b"fake-tiff"
+    tiff.write_bytes(b"x")  # crashed/interrupted write
+    run_export([photo], dest, "evt", min_rating=3, kinds="raw", resolve_mode="auto")
+    assert len(calls) == 2
+    assert tiff.read_bytes() == b"fake-tiff"
+
+
+def test_v24_rating_change_refiles_photo_and_manifest(tmp_path: Path):
+    src_dir = tmp_path / "card"
+    jpg = make_jpeg(src_dir / "IMG_0001.JPG")
+    dest = tmp_path / "out"
+    run_export([_photo("IMG_0001.JPG", 5, jpeg=str(jpg))], dest, "evt", min_rating=3, kinds="jpeg", resolve_mode="never")
+    run_export([_photo("IMG_0001.JPG", 3, jpeg=str(jpg))], dest, "evt", min_rating=3, kinds="jpeg", resolve_mode="never")
+    event = dest / "evt"
+    assert (event / "3 stars" / "IMG_0001.JPG").exists()
+    assert not (event / "5 stars" / "IMG_0001.JPG").exists()
+    manifest = (event / "manifest.csv").read_text()
+    assert "IMG_0001.JPG,jpeg,3" in manifest and ",3 stars" in manifest
+
+
+def test_v25_failed_copy_leaves_no_partial_file(tmp_path: Path, monkeypatch):
+    import shotsift.export.copy as copy_mod
+
+    def short_copy(src, dst):
+        Path(dst).write_bytes(b"part")
+        return False
+
+    monkeypatch.setattr(copy_mod, "_copy_verified", short_copy)
+    src_dir = tmp_path / "card"
+    jpg = make_jpeg(src_dir / "IMG_0001.JPG")
+    dest = tmp_path / "out"
+    result = run_export([_photo("IMG_0001.JPG", 5, jpeg=str(jpg))], dest, "evt", min_rating=3, kinds="jpeg", resolve_mode="never")
+    assert result["failures"]
+    assert list((dest / "evt").rglob("IMG_0001.JPG")) == []
+
+
+def test_v25_failed_tiff_leaves_no_partial_file(tmp_path: Path, monkeypatch):
+    import shotsift.export.copy as copy_mod
+    from shotsift.export.tiff import TiffError
+
+    def bad_tiff(src, dst):
+        Path(dst).parent.mkdir(parents=True, exist_ok=True)
+        Path(dst).write_bytes(b"part")
+        raise TiffError("boom")
+
+    monkeypatch.setattr(copy_mod, "make_tiff", bad_tiff)
+    src_dir = tmp_path / "card"
+    raw = src_dir / "DSC0001.ARW"
+    raw.parent.mkdir(parents=True)
+    raw.write_bytes(b"sony-raw")
+    photo = _photo("DSC0001.ARW", 5, raw=str(raw), make="Sony", model="ILCE-7M2")
+    dest = tmp_path / "out"
+    result = run_export([photo], dest, "evt", min_rating=3, kinds="raw", resolve_mode="auto")
+    assert any("TIFF failed" in f["error"] for f in result["failures"])
+    assert list((dest / "evt").rglob("*.tiff")) == []
+
+
 def test_export_foreign_file_still_never_overwritten(tmp_path: Path):
     # V5/V20: a foreign pre-existing file (not in export state) keeps its name;
     # our copy suffixes instead of overwriting it.

@@ -178,38 +178,61 @@ def run_export(
     state = _ExportState(event_dir)
     resumed = 0
 
-    def _resumed_dest(key: str, src: Path) -> Path | None:
+    def _resumed_dest(key: str, src: Path, folder: str, *, tiff: bool = False) -> Path | None:
+        # V24: resume only when size and rating folder both match the current
+        # plan. TIFFs compare against the recorded TIFF size, never the RAW size.
         entry = state.get(key)
         if not entry:
             return None
         dest = event_dir / entry["dest"]
         try:
-            if dest.exists() and dest.stat().st_size == entry["size"] == src.stat().st_size:
-                taken.add(dest)
-                return dest
+            if not dest.exists():
+                return None
+            want = entry["size"] if tiff else src.stat().st_size
+            if dest.stat().st_size != entry["size"] or entry["size"] != want:
+                with contextlib.suppress(OSError):  # truncated recorded copy: regenerate under same name
+                    dest.unlink()
+                taken.discard(dest)
+                return None
         except OSError:
             return None
-        return None
+        if dest.parent.name != folder:
+            with contextlib.suppress(OSError):  # our stale copy in the old rating folder
+                dest.unlink()
+            taken.discard(dest)
+            return None
+        taken.add(dest)
+        return dest
+
+    def _remove_partial(path: Path | None) -> None:
+        if path is not None:
+            with contextlib.suppress(OSError):
+                path.unlink(missing_ok=True)
 
     for i, (photo, src_str, kind_label) in enumerate(work, 1):
         src = Path(src_str)
         folder = rating_folder(photo)
         supported = _raw_supported(photo, src_str) if kind_label == "raw" else True
         key = f"{kind_label}|{src}"
-        dest = _resumed_dest(key, src)
+        dest = _resumed_dest(key, src, folder)
+        created: Path | None = None
         try:
             if dest is not None:
                 resumed += 1
             else:
                 dest = _unique(event_dir / folder / display_name(src.name), taken)
                 dest.parent.mkdir(parents=True, exist_ok=True)
+                created = dest
                 ok = _copy_verified(src, dest) if src.exists() else False
                 if not ok:
+                    _remove_partial(dest)  # V25: never leave a half-made keeper behind
+                    created = None
                     failures.append({"file": src.name, "error": "copy failed or size mismatch"})
                     if progress:
                         progress(i, len(work), dest.name)
                     continue
                 state.record(key, str(dest.relative_to(event_dir)), dest.stat().st_size)
+                created = None
             rows.append(_row(photo, dest.name, kind_label, supported if kind_label == "raw" else "", folder))
             if xmp:
                 sidecar = dest.with_suffix(dest.suffix + ".xmp")
@@ -224,24 +247,20 @@ def run_export(
                 resolve_mode == "always" or (resolve_mode == "auto" and not supported)
             ):
                 tkey = f"tiff|{src}"
-                tiff_dest = _resumed_dest(
-                    tkey, src
-                )  # size compare skipped for tiffs: existence recorded below
-                _recorded = state.get(tkey)
-                if tiff_dest is None and _recorded and (event_dir / _recorded["dest"]).exists():
-                    tiff_dest = event_dir / _recorded["dest"]
-                    taken.add(tiff_dest)
+                tiff_dest = _resumed_dest(tkey, src, folder, tiff=True)
                 if tiff_dest is None:
                     tiff_dest = _unique(tiff_root / folder / (dest.stem + ".tiff"), taken)
                     try:
                         make_tiff(src, tiff_dest)
                         state.record(tkey, str(tiff_dest.relative_to(event_dir)), tiff_dest.stat().st_size)
                     except TiffError as exc:
+                        _remove_partial(tiff_dest)
                         failures.append({"file": src.name, "error": f"TIFF failed: {exc}"})
                         tiff_dest = None
                 if tiff_dest is not None:
                     rows.append(_row(photo, tiff_dest.name, "tiff", True, f"_resolve_tiff/{folder}"))
         except OSError as exc:
+            _remove_partial(created)
             failures.append({"file": src.name, "error": str(exc)})
         if progress:
             progress(i, len(work), dest.name)
