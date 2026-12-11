@@ -96,6 +96,26 @@ def test_export_tiff_for_resolve_unsupported(tmp_path: Path, monkeypatch):
     assert result["failures"] == []
 
 
+def test_v49_support_table_loaded_once(monkeypatch):
+    import tomllib
+
+    import shotsift.export.resolve_support as rs
+
+    rs._TABLE_CACHE.clear()
+    loads = []
+    real_load = tomllib.load
+
+    def counting(fh):
+        loads.append(1)
+        return real_load(fh)
+
+    monkeypatch.setattr(tomllib, "load", counting)
+    assert rs.is_supported("Sony", "ILCE-7M2", ".ARW") is False
+    assert rs.is_supported("Canon", "EOS R5", ".CR3") is True
+    assert rs.load_table() is rs.load_table()
+    assert len(loads) == 1
+
+
 def test_docs_single_source(tmp_path: Path):
     # V9: API text / folder txt / README all contain the canonical block.
     text = export_docs_text("both")

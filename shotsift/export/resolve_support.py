@@ -12,12 +12,16 @@ import tomllib
 from pathlib import Path
 
 _DATA = Path(__file__).parent / "data" / "resolve21_raw_support.toml"
+_TABLE_CACHE: dict[str, dict] = {}
 
 
 def load_table(path: str | Path | None = None) -> dict:
     p = Path(path) if path else _DATA
-    with p.open("rb") as fh:
-        return tomllib.load(fh)
+    key = str(p)
+    if key not in _TABLE_CACHE:  # parsed once per process; callers only read it (V49)
+        with p.open("rb") as fh:
+            _TABLE_CACHE[key] = tomllib.load(fh)
+    return _TABLE_CACHE[key]
 
 
 def is_supported(make: str, model: str, ext: str, table: dict | None = None) -> bool:
