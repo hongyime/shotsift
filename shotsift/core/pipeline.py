@@ -79,6 +79,29 @@ def _score_one(photo: Photo) -> dict[str, Any]:
     }
 
 
+def _score_one_safe(photo: Photo) -> dict[str, Any]:
+    """_score_one with per-photo isolation (V27): a failure becomes a no-preview record."""
+    try:
+        return _score_one(photo)
+    except Exception as exc:  # noqa: BLE001 - one bad photo must not abort the scan
+        logger.warning("scoring failed for %s: %s", photo.pid, exc)
+        try:
+            meta = MetadataReader().read(photo.primary_path).to_dict()
+        except Exception:  # noqa: BLE001 - metadata is best-effort here
+            meta = PhotoMeta().to_dict()
+        return {
+            "pid": photo.pid,
+            "meta": meta,
+            "preview_ok": False,
+            "faces": [],
+            "focus_score": 0.0,
+            "black_clip": 1.0,
+            "white_clip": 0.0,
+            "blink": False,
+            "dhash": 0,
+        }
+
+
 @dataclass
 class PipelineResult:
     photos: list[Photo] = field(default_factory=list)
@@ -159,7 +182,7 @@ def score_photos(
             # the child; spawn is also the only option on Windows.
             ctx = multiprocessing.get_context("spawn")
             with ProcessPoolExecutor(max_workers=workers, initializer=_worker_init, mp_context=ctx) as ex:
-                for i, res in enumerate(ex.map(_score_one, misses, chunksize=4), 1):
+                for i, res in enumerate(ex.map(_score_one_safe, misses, chunksize=4), 1):
                     raw_results.append(res)
                     if progress:
                         progress("scoring", done + i, total)
@@ -170,7 +193,7 @@ def score_photos(
         _worker_init()
         raw_results = []
         for i, photo in enumerate(misses, 1):
-            raw_results.append(_score_one(photo))
+            raw_results.append(_score_one_safe(photo))
             if progress:
                 progress("scoring", done + i, total)
 

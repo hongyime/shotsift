@@ -66,6 +66,27 @@ def test_score_cache_reuses_unchanged_and_rescores_changed(tmp_path: Path, monke
     cache.close()
 
 
+def test_v27_one_bad_photo_does_not_abort_sequential_scan(tmp_path: Path, monkeypatch):
+    folder = tmp_path / "card"
+    for i in range(3):
+        make_jpeg(folder / f"IMG_000{i}.JPG", texture=True, color=(i * 60, 100, 140))
+    import shotsift.core.pipeline as pipeline
+
+    real_scorer = pipeline._score_one
+
+    def flaky(photo):
+        if photo.pid == "IMG_0001.JPG":
+            raise RuntimeError("cv2 boom on one photo")
+        return real_scorer(photo)
+
+    monkeypatch.setattr(pipeline, "_score_one", flaky)
+    result = score_photos(discover(folder), workers=1, use_pool=False)
+    by_pid = {s.pid: s for s in result.scored}
+    assert result.summary()["scored_count"] == 3
+    assert by_pid["IMG_0001.JPG"].preview_ok is False
+    assert by_pid["IMG_0000.JPG"].preview_ok and by_pid["IMG_0002.JPG"].preview_ok
+
+
 def test_export_estimate_matches_actual(tmp_path: Path):
     src_dir = tmp_path / "card"
     jpg = make_jpeg(src_dir / "IMG_0001.JPG")

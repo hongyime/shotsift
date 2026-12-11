@@ -159,6 +159,22 @@ def test_pipeline_process_pool(tmp_path: Path):
     assert seen and seen[-1] == ("done", 6, 6)
 
 
+def test_v27_pool_scan_survives_broken_photo(tmp_path: Path):
+    from shotsift.core.discover import discover
+    from shotsift.core.pipeline import score_photos
+    from tests.helpers import make_jpeg
+
+    folder = tmp_path / "poolbad"
+    for i in range(5):
+        make_jpeg(folder / f"IMG_000{i}.JPG", texture=True, color=(i * 30, 100, 150))
+    (folder / "BROKEN.JPG").write_bytes(b"not a jpeg")
+    result = score_photos(discover(folder), workers=2, use_pool=True)
+    by_pid = {s.pid: s for s in result.scored}
+    assert result.summary()["scored_count"] == 6
+    assert by_pid["BROKEN.JPG"].preview_ok is False
+    assert all(s.preview_ok for pid, s in by_pid.items() if pid != "BROKEN.JPG")
+
+
 def test_discover_duplicate_kind_becomes_own_photo(tmp_path: Path):
     from shotsift.core.discover import discover
     from tests.helpers import make_jpeg
