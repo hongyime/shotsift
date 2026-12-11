@@ -76,8 +76,13 @@ def group_bursts(scored: list[ScoredPhoto]) -> list[list[ScoredPhoto]]:
         by_camera.setdefault(s.meta.camera_key, []).append(s)
 
     for frames in by_camera.values():
-        timed = [s for s in frames if s.meta.captured_at and s.meta.source in ("pyexiv2", "pillow")]
-        untimed = [s for s in frames if s not in timed]
+        timed: list[ScoredPhoto] = []
+        untimed: list[ScoredPhoto] = []
+        for s in frames:  # one pass; the old `s not in timed` scan was O(n^2) (V48)
+            if s.meta.captured_at and s.meta.source in ("pyexiv2", "pillow"):
+                timed.append(s)
+            else:
+                untimed.append(s)
         timed.sort(key=lambda s: s.meta.captured_at)  # type: ignore[arg-type]
         current: list[ScoredPhoto] = []
         for s in timed:

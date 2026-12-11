@@ -65,6 +65,22 @@ def test_v32_burst_span_cap_splits_long_chain():
         assert span <= timedelta(seconds=10)
 
 
+def test_v48_group_bursts_linear_time_2000_frames():
+    import time
+
+    t0 = datetime(2026, 5, 1, 10, 0, 0)
+
+    def meta(s):
+        return PhotoMeta(captured_at=t0 + timedelta(seconds=s * 20), source="pillow", make="Canon", model="R5")
+
+    frames = [_scored(f"s{i}", meta(i)) for i in range(2000)]
+    start = time.perf_counter()
+    bursts = group_bursts(frames)
+    elapsed = time.perf_counter() - start
+    assert len(bursts) == 2000  # 20s apart: every frame its own burst
+    assert elapsed < 1.0  # audit baseline was ~2.0s at n=2000 (quadratic `not in` scan)
+
+
 def test_fallback_grouping_sequence_and_dhash():
     # No EXIF capture time (mtime source): adjacent sequences + similar dHash group.
     def m(seq):
