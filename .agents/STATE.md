@@ -18,6 +18,9 @@ Build evidence: `PLAN.md` v0.3 build log; machine-readable gate: `reports/accept
   (setup via `scripts/setup.sh`; Windows via `scripts/setup.ps1`). Listens on 127.0.0.1
   only with a per-launch token printed in the startup URL. Data in
   `~/.local/share/shotsift`, cache in `~/.cache/shotsift` — never on the card.
+  Audit batch T34–T53 deployed 2026-12-11 on L390 (pushed `a6d7f1c`, setup clean,
+  instance running detached; port/token rotate per launch — see `/tmp/opencode/shotsift-deploy.log`
+  for the current one, or relaunch from the desktop launcher).
 - Suites (2026-12-11, post audit batch): `pytest` 104 passed (88.97% coverage, gate 85%),
   `-m e2e` 7, `-m perf` 1 pass, `-m raw` 1 pass (10/10 preview + EXIF; 9/10 16-bit TIFF,
   Nikon Z9 HE gap = SPEC B1/V14), ruff clean; `scripts/acceptance.py` verdict PASS.
