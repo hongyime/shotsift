@@ -67,6 +67,31 @@ def test_metadata_mtime_fallback_when_exif_stripped(tmp_path: Path):
     assert meta.sequence == 7
 
 
+def test_v34_camera_kept_without_datetime(tmp_path: Path, monkeypatch):
+    # Audit A11: pyexiv2 meta with make/model but no datetime was discarded;
+    # Pillow cannot read a real RAW, so the camera identity was lost.
+    from unittest.mock import MagicMock
+
+    fake_img = MagicMock()
+    fake_img.read_exif.return_value = {
+        "Exif.Image.Make": "Canon",
+        "Exif.Image.Model": "EOS R5",
+        "Exif.Photo.PixelXDimension": "6000",
+        "Exif.Photo.PixelYDimension": "4000",
+    }
+    fake_img.read_xmp.return_value = {}
+    ctx = MagicMock()
+    ctx.__enter__.return_value = fake_img
+    ctx.__exit__.return_value = False
+    monkeypatch.setitem(__import__("sys").modules, "pyexiv2", MagicMock(Image=lambda p: ctx))
+    raw = tmp_path / "IMG_0001.CR3"
+    raw.write_bytes(b"fake-raw-bytes")
+    meta = MetadataReader().read(raw)
+    assert meta.make == "Canon" and meta.model == "EOS R5"
+    assert meta.captured_at is not None  # mtime rung fills it
+    assert meta.source == "pyexiv2"
+
+
 def test_parse_sequence():
     assert parse_sequence("IMG_0123.JPG") == 123
     assert parse_sequence("photo.jpg") is None

@@ -116,8 +116,6 @@ class MetadataReader:
                     "Xmp.tiff.DateTime",
                 )
             )
-            if captured is None:
-                return None
             try:
                 w, h = (
                     int(exif.get("Exif.Photo.PixelXDimension", 0) or 0),
@@ -125,11 +123,15 @@ class MetadataReader:
                 )
             except (TypeError, ValueError):
                 w = h = 0
+            make = pick("Exif.Image.Make", "Xmp.tiff.Make")
+            model = pick("Exif.Image.Model", "Xmp.tiff.Model")
+            if captured is None and not (make or model):
+                return None  # nothing identifying: let the Pillow rung try (V34)
             return PhotoMeta(
                 captured_at=captured,
                 subsec=subsec,
-                make=pick("Exif.Image.Make", "Xmp.tiff.Make"),
-                model=pick("Exif.Image.Model", "Xmp.tiff.Model"),
+                make=make,
+                model=model,
                 width=w,
                 height=h,
                 orientation=int(exif.get("Exif.Image.Orientation", 1) or 1)
