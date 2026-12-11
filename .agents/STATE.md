@@ -4,19 +4,23 @@
 -> `.agents/handoffs/2026-12-09-shotsift-v03-tickets.md` ->
 `.agents/handoffs/2026-12-09-v03-verification-backlog.md` (VG1–VG6 triage + T25–T33 order) ->
 `.agents/handoffs/2026-12-09-shotsift-v03-acceptance.md` (evaluator protocol).
-**Audit batch (2026-12-11, specced not built):** 20 whole-repo audit findings mapped 1:1 to
+**Audit batch (2026-12-11, BUILT):** 20 whole-repo audit findings mapped 1:1 to
 SPEC T34–T53 / invariants V24–V38 / bugs B2–B8, goal G11 ->
 `.agents/handoffs/2026-12-11-audit-spec-plan.md` (per-ticket detail + wave/owner execution order).
-Next build step when Bryan says go: Wave 1 (T37, T36, T39, T34→T35).
+All 20 built test-first in this session (delegated subagents died on the known
+insufficient-balance pool error), commits `96f72ff`..`2b22523`; builder-run
+acceptance PASS. Note T38 changed the pid format: existing local DBs are wiped
+fresh on first rescan (Bryan's decision) — reopening a card re-derives ratings
+storage, score cache is unaffected.
 Build evidence: `PLAN.md` v0.3 build log; machine-readable gate: `reports/acceptance-2026-12-11-linux.md` (latest).
 
 - v0.3 built 2026-12-09 on L390 and deployed locally: run `.venv/bin/python -m shotsift`
   (setup via `scripts/setup.sh`; Windows via `scripts/setup.ps1`). Listens on 127.0.0.1
   only with a per-launch token printed in the startup URL. Data in
   `~/.local/share/shotsift`, cache in `~/.cache/shotsift` — never on the card.
-- Suites: `pytest` 66 passed (86.5% coverage, gate 85%), `-m e2e` 6,
-  `-m perf` 1 (V13 extrapolated 167s/2000, thumbs 1.04s), `-m raw` 1 (10/10 preview +
-  EXIF; 9/10 16-bit TIFF, Nikon Z9 HE gap = SPEC B1/V14), ruff clean.
+- Suites (2026-12-11, post audit batch): `pytest` 104 passed (88.97% coverage, gate 85%),
+  `-m e2e` 7, `-m perf` 1 pass, `-m raw` 1 pass (10/10 preview + EXIF; 9/10 16-bit TIFF,
+  Nikon Z9 HE gap = SPEC B1/V14), ruff clean; `scripts/acceptance.py` verdict PASS.
 - The L390 v0.2 container and images are removed. There is no server/Docker/app to stop.
 - Pending (detail: verification backlog VG1–VG6): VG1 independent evaluator run BLOCKED
   2026-12-11 (fresh subagent died on Insufficient Balance; needs a credited evaluator

@@ -1,7 +1,8 @@
 # SPEC: ShotSift v0.3 — local culling app
 
 Status: **APPROVED** (Bryan, 2026-12-09). Build agents execute §T with `build --next`.
-Audit hardening batch T34–T53 specced 2026-12-11 (status **SPECCED, not built**):
+Audit hardening batch T34–T53 **BUILT 2026-12-11** (commits `96f72ff`..`2b22523`,
+builder-run `scripts/acceptance.py` verdict PASS; independent evaluator VG1 still open):
 twenty findings from the 2026-12-11 whole-repo ponytail audit, mapped 1:1 to
 T34–T53, invariants V24–V38, bugs B2–B8. Detail + execution order:
 `.agents/handoffs/2026-12-11-audit-spec-plan.md`.

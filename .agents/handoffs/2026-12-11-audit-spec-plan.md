@@ -3,8 +3,10 @@
 > Source: whole-repo ponytail audit, 2026-12-11 (20 findings, numbered A1–A20 below).
 > `SPEC.md` is authoritative — new invariants V24–V38, task rows T34–T53 (§T),
 > bugs B2–B8 (§B), goal G11. This file expands each ticket for one build session.
-> Status of the whole batch: **specced, not built**. No behaviour changes land
-> until a builder executes a ticket test-first.
+> Status of the whole batch: **built 2026-12-11** in this session (all four
+> delegated subagents died on the known insufficient-balance pool error, so the
+> session built directly, test-first per ticket). Commits `96f72ff`..`2b22523`
+> (T34+T35 combined); builder-run acceptance PASS, report in `reports/`.
 >
 > Rules for every ticket (same as T1–T33): test-first (red → green, logged in
 > `PLAN.md` build log); update `.agents/STATE.md` with the commit; flip the SPEC
