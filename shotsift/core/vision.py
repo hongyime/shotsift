@@ -17,6 +17,18 @@ class FaceResult:
     confidence: float = 0.0
 
 
+MIN_BLINK_FACE_PX = 40  # smallest face height (at scoring size) whose eyes can be judged (V35)
+
+
+def photo_blink(faces: list[FaceResult]) -> bool:
+    """Blink only when at least half the judgeable faces are closed (V35)."""
+    judgeable = [f for f in faces if f.box[3] >= MIN_BLINK_FACE_PX]
+    if not judgeable:
+        return False
+    closed = sum(1 for f in judgeable if not f.eyes_open)
+    return closed * 2 >= len(judgeable)
+
+
 class FaceDetector:
     def __init__(self, model_path: str | None = None) -> None:
         self.available = False

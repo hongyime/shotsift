@@ -18,7 +18,7 @@ from .discover import Photo
 from .metadata import MetadataReader, PhotoMeta
 from .preview import preview_image
 from .scoring import ScoredPhoto, compute_dhash_from_gray, group_bursts, suggest
-from .vision import FaceDetector, exposure_clipping, laplacian_focus, resize_quality_image
+from .vision import FaceDetector, exposure_clipping, laplacian_focus, photo_blink, resize_quality_image
 
 logger = logging.getLogger(__name__)
 
@@ -74,7 +74,7 @@ def _score_one(photo: Photo) -> dict[str, Any]:
         "focus_score": laplacian_focus(quality),
         "black_clip": exposure["black_clip"],
         "white_clip": exposure["white_clip"],
-        "blink": bool(faces) and not any(f.eyes_open for f in faces),
+        "blink": photo_blink(faces),
         "dhash": compute_dhash_from_gray(quality),
     }
 

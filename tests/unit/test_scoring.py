@@ -1,6 +1,7 @@
 """T6/T7: vision scoring at <=1280px, burst time grouping + dHash/sequence fallback."""
 
 from datetime import datetime, timedelta
+from pathlib import Path
 
 import numpy as np
 
@@ -70,6 +71,32 @@ def test_fallback_grouping_sequence_and_dhash():
     groups = [sorted(s.pid for s in b) for b in bursts]
     assert ["s1", "s2"] in groups
     assert ["s3"] in groups and ["s4"] in groups
+
+
+def test_v35_photo_blink_majority_of_judgeable_faces():
+    from shotsift.core.vision import FaceResult, photo_blink
+
+    def face(h, open_):
+        return FaceResult(box=(0, 0, h, h), eyes_open=open_)
+
+    assert photo_blink([]) is False
+    assert photo_blink([face(100, False)]) is True  # single judgeable face, closed
+    assert photo_blink([face(100, True), face(100, True), face(100, True), face(100, False)]) is False
+    assert photo_blink([face(100, True), face(100, True), face(100, False), face(100, False)]) is True
+    assert photo_blink([face(10, False), face(12, False)]) is False  # too small to judge
+    assert photo_blink([face(100, True), face(10, False)]) is False  # tiny closed face ignored
+
+
+def test_v35_real_face_fixture_scores_without_blink_crash():
+    from shotsift.core.pipeline import _score_one
+
+    fixture = Path(__file__).resolve().parents[1] / "fixtures" / "face_test.jpg"
+    if not fixture.exists():
+        return
+    photo = Photo(pid="face", folder=str(fixture.parent), jpeg_path=str(fixture), name="face")
+    result = _score_one(photo)
+    assert isinstance(result["blink"], bool)
+    assert result["preview_ok"] is True
 
 
 def test_dhash_similar_images_close():
