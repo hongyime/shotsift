@@ -47,6 +47,36 @@ def test_preview_raw_fallback_scans_embedded_jpeg(tmp_path: Path):
     assert img is not None and img.size == (320, 240)
 
 
+def _jpeg_bytes_with_orientation(orientation: int, size=(320, 240)) -> bytes:
+    buf = io.BytesIO()
+    img = Image.new("RGB", size, (10, 20, 30))
+    exif = img.getexif()
+    exif[274] = orientation
+    img.save(buf, "JPEG", exif=exif.tobytes())
+    return buf.getvalue()
+
+
+def test_v33_raw_embedded_preview_transposes_by_file_exif(tmp_path: Path):
+    raw = tmp_path / "NEW_BODY.ARW"
+    raw.write_bytes(b"\x00" * 32 + _jpeg_bytes_with_orientation(6) + b"\x00" * 16)
+    img = preview_image(raw, max_px=500)
+    assert img is not None and img.size == (240, 320)
+
+
+def test_v33_raw_preview_transposes_by_explicit_orientation(tmp_path: Path):
+    raw = tmp_path / "NEW_BODY.ARW"
+    raw.write_bytes(b"\x00" * 32 + _jpeg_bytes((320, 240)) + b"\x00" * 16)
+    assert preview_image(raw, max_px=500, orientation=6).size == (240, 320)
+    assert preview_image(raw, max_px=500, orientation=1).size == (320, 240)
+
+
+def test_v33_cache_key_includes_orientation(tmp_path: Path):
+    from shotsift.library.cache import cache_key
+
+    p = make_jpeg(tmp_path / "a.jpg")
+    assert cache_key(p, 400, orientation=1) != cache_key(p, 400, orientation=6)
+
+
 def test_preview_missing_file_returns_none(tmp_path: Path):
     assert preview_image(tmp_path / "nope.jpg") is None
 

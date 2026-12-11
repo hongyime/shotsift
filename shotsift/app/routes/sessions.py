@@ -80,9 +80,10 @@ def _derivative(request: Request, session_id: int, pid: str, max_px: int):
         return JSONResponse({"error": "photo not found"}, status_code=404)
     source = photo.get("jpeg_path") or photo.get("primary_path") or ""
     cache = request.app.state.cache
-    derived = cache.get(source, max_px) if source else None
+    orientation = photo.get("orientation")
+    derived = cache.get(source, max_px, orientation=orientation) if source else None
     if derived is None and photo.get("raw_path"):
-        derived = cache.get(photo["raw_path"], max_px)
+        derived = cache.get(photo["raw_path"], max_px, orientation=orientation)
     if derived is None:
         return JSONResponse({"error": "no preview"}, status_code=404)
     return FileResponse(str(derived), media_type="image/jpeg")

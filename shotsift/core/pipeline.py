@@ -43,9 +43,9 @@ def _score_one(photo: Photo) -> dict[str, Any]:
     if _W_READER is None:
         _W_READER = MetadataReader()
     meta = _W_READER.read(photo.primary_path)
-    img = preview_image(photo.jpeg_path or photo.primary_path, max_px=960)
+    img = preview_image(photo.jpeg_path or photo.primary_path, max_px=960, orientation=meta.orientation)
     if img is None and photo.raw_path:
-        img = preview_image(photo.raw_path, max_px=960)
+        img = preview_image(photo.raw_path, max_px=960, orientation=meta.orientation)
     if img is None:
         return {
             "pid": photo.pid,

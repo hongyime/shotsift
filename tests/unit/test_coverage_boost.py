@@ -171,8 +171,8 @@ def test_v27_pool_scan_survives_broken_photo(tmp_path: Path):
     result = score_photos(discover(folder), workers=2, use_pool=True)
     by_pid = {s.pid: s for s in result.scored}
     assert result.summary()["scored_count"] == 6
-    assert by_pid["BROKEN.JPG"].preview_ok is False
-    assert all(s.preview_ok for pid, s in by_pid.items() if pid != "BROKEN.JPG")
+    assert by_pid["BROKEN"].preview_ok is False
+    assert all(s.preview_ok for pid, s in by_pid.items() if pid != "BROKEN")
 
 
 def test_discover_duplicate_kind_becomes_own_photo(tmp_path: Path):

@@ -85,16 +85,30 @@ def largest_embedded_jpeg(data: bytes) -> bytes | None:
     return candidates[0]
 
 
-def _apply_orientation(img, orientation: int):
+def _apply_orientation(img, orientation: int | None):
+    """Transpose by explicit EXIF orientation value, or the image's own EXIF when None (V33)."""
+    from PIL import Image as PILImage
     from PIL import ImageOps
 
     try:
-        return ImageOps.exif_transpose(img) if orientation else img
+        if orientation is None:
+            return ImageOps.exif_transpose(img)
+        transpose = PILImage.Transpose
+        method = {
+            2: transpose.FLIP_LEFT_RIGHT,
+            3: transpose.ROTATE_180,
+            4: transpose.FLIP_TOP_BOTTOM,
+            5: transpose.TRANSPOSE,
+            6: transpose.ROTATE_270,
+            7: transpose.TRANSVERSE,
+            8: transpose.ROTATE_90,
+        }.get(int(orientation))
+        return img.transpose(method) if method is not None else img
     except Exception:  # noqa: BLE001
         return img
 
 
-def _decode_jpeg_bytes(data: bytes, max_px: int):
+def _decode_jpeg_bytes(data: bytes, max_px: int, orientation: int | None = None):
     from PIL import Image
 
     img = Image.open(io.BytesIO(data))
@@ -104,7 +118,7 @@ def _decode_jpeg_bytes(data: bytes, max_px: int):
         img = img.convert("RGB")
     if max(img.size) > max_px:
         img.thumbnail((max_px, max_px))
-    return img
+    return _apply_orientation(img, orientation)
 
 
 def preview_image(path: str | Path, max_px: int = 2048, orientation: int | None = None):
@@ -125,11 +139,7 @@ def preview_image(path: str | Path, max_px: int = 2048, orientation: int | None 
                 img = img.convert("RGB")
             if max(img.size) > max_px:
                 img.thumbnail((max_px, max_px))
-            return (
-                _apply_orientation(img, orientation if orientation is not None else 1)
-                if orientation is None
-                else img
-            )
+            return _apply_orientation(img, orientation)
         except Exception as exc:  # noqa: BLE001
             logger.debug("preview decode failed for %s: %s", p, exc)
             return None
@@ -137,18 +147,18 @@ def preview_image(path: str | Path, max_px: int = 2048, orientation: int | None 
     thumb = raw_thumb_bytes(p)
     if thumb:
         try:
-            return _decode_jpeg_bytes(thumb, max_px)
+            return _decode_jpeg_bytes(thumb, max_px, orientation)
         except Exception as exc:  # noqa: BLE001
             logger.debug("raw thumb decode failed for %s: %s", p, exc)
     # Fallback: scan raw bytes for largest embedded JPEG (new bodies LibRaw doesn't know).
     try:
         blob = largest_embedded_jpeg(p.read_bytes())
         if blob:
-            return _decode_jpeg_bytes(blob, max_px)
+            return _decode_jpeg_bytes(blob, max_px, orientation)
     except Exception as exc:  # noqa: BLE001
         logger.debug("embedded JPEG scan failed for %s: %s", p, exc)
     # Last resort (e.g. lossless DNGs with no embedded JPEG): develop at half size.
-    return _develop_preview(p, max_px)
+    return _develop_preview(p, max_px, orientation)
 
 
 def raw_thumb_bytes(path: str | Path) -> bytes | None:
@@ -174,7 +184,7 @@ def raw_thumb_bytes(path: str | Path) -> bytes | None:
         return None
 
 
-def _develop_preview(path: Path, max_px: int):
+def _develop_preview(path: Path, max_px: int, orientation: int | None = None):
     try:
         import rawpy
         from PIL import Image
@@ -184,14 +194,16 @@ def _develop_preview(path: Path, max_px: int):
         img = Image.fromarray(arr)
         if max(img.size) > max_px:
             img.thumbnail((max_px, max_px))
-        return img
+        return _apply_orientation(img, orientation)
     except Exception as exc:  # noqa: BLE001
         logger.debug("half-size develop failed for %s: %s", path, exc)
         return None
 
 
-def preview_jpeg_bytes(path: str | Path, max_px: int = 2048, quality: int = 82) -> bytes | None:
-    img = preview_image(path, max_px=max_px)
+def preview_jpeg_bytes(
+    path: str | Path, max_px: int = 2048, quality: int = 82, orientation: int | None = None
+) -> bytes | None:
+    img = preview_image(path, max_px=max_px, orientation=orientation)
     if img is None:
         return None
     buf = io.BytesIO()
