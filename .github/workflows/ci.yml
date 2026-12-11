@@ -87,7 +87,7 @@ jobs:
           cache: pip
           cache-dependency-path: requirements-dev.txt
       - run: pip install -r requirements-dev.txt
-      - uses: actions/cache@5e8638a3670a332cb72d06d58f53a1e16a2f7cae # v4
+      - uses: actions/cache@v4
         with:
           path: tests/fixtures/raw
           key: raw-corpus-${{ hashFiles('scripts/raw_samples.toml') }}
