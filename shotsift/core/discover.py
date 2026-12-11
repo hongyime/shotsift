@@ -62,12 +62,25 @@ def discover(folder: str | Path) -> list[Photo]:
                 found.append(Path(dirpath) / name)
     groups: dict[tuple[str, str], Photo] = {}
     order: list[Photo] = []
+    used_pids: set[str] = set()
+
+    def _pid_for(path: Path) -> str:
+        # V28: stem-based pid stays stable when a pair loses its RAW or JPG half.
+        rel = path.relative_to(root) if path.is_relative_to(root) else Path(path.name)
+        base = str(rel.with_suffix(""))
+        pid, n = base, 2
+        while pid in used_pids:
+            pid = f"{base}#{n}"
+            n += 1
+        used_pids.add(pid)
+        return pid
+
     for path in found:
         key = (str(path.parent), path.stem.casefold())
         photo = groups.get(key)
         if photo is None:
             photo = Photo(
-                pid=str(path.relative_to(root)) if path.is_relative_to(root) else path.name,
+                pid=_pid_for(path),
                 folder=str(root),
                 name=path.stem,
             )
@@ -78,7 +91,7 @@ def discover(folder: str | Path) -> list[Photo]:
         if getattr(photo, slot) is None:
             setattr(photo, slot, str(path))
         else:  # second file of same kind+stem: keep as its own photo (V3 never drop)
-            extra = Photo(pid=str(path.relative_to(root)), folder=str(root), name=path.stem)
+            extra = Photo(pid=_pid_for(path), folder=str(root), name=path.stem)
             setattr(extra, slot, str(path))
             order.append(extra)
     return order

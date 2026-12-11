@@ -62,7 +62,7 @@ def test_score_cache_reuses_unchanged_and_rescores_changed(tmp_path: Path, monke
     make_jpeg(folder / "IMG_0001.JPG", texture=True, color=(255, 0, 0), size=(800, 600))
     third = score_photos(photos, workers=1, use_pool=False, score_cache=cache)
     assert third.summary()["scored_count"] == 3
-    assert calls == ["IMG_0001.JPG"]
+    assert calls == ["IMG_0001"]
     cache.close()
 
 
@@ -75,7 +75,7 @@ def test_v27_one_bad_photo_does_not_abort_sequential_scan(tmp_path: Path, monkey
     real_scorer = pipeline._score_one
 
     def flaky(photo):
-        if photo.pid == "IMG_0001.JPG":
+        if photo.pid == "IMG_0001":
             raise RuntimeError("cv2 boom on one photo")
         return real_scorer(photo)
 
@@ -83,8 +83,8 @@ def test_v27_one_bad_photo_does_not_abort_sequential_scan(tmp_path: Path, monkey
     result = score_photos(discover(folder), workers=1, use_pool=False)
     by_pid = {s.pid: s for s in result.scored}
     assert result.summary()["scored_count"] == 3
-    assert by_pid["IMG_0001.JPG"].preview_ok is False
-    assert by_pid["IMG_0000.JPG"].preview_ok and by_pid["IMG_0002.JPG"].preview_ok
+    assert by_pid["IMG_0001"].preview_ok is False
+    assert by_pid["IMG_0000"].preview_ok and by_pid["IMG_0002"].preview_ok
 
 
 def test_export_estimate_matches_actual(tmp_path: Path):

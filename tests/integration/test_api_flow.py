@@ -37,9 +37,10 @@ def client_and_app(tmp_path: Path):
 
 
 def _wait_done(app, session_id: int) -> dict:
-    thread = app.state.scan_threads[session_id]
-    thread.join(timeout=60)
-    assert not thread.is_alive()
+    thread = app.state.scan_threads.get(session_id)
+    if thread is not None:
+        thread.join(timeout=60)
+        assert not thread.is_alive()
     store = app.state.store
     return store.get_session(session_id)
 
@@ -114,7 +115,7 @@ def test_finish_restore_and_export_via_api(client_and_app, card: Path, tmp_path:
     assert rejected_dir.exists()
     restored = client.post(f"/api/sessions/{sid}/restore", json={})
     assert restored.status_code == 200
-    assert (card / target["pid"]).exists()
+    assert Path(target["primary_path"]).exists()  # restored to its original path (pid is stem-based since V28)
 
     dest = tmp_path / "exports"
     job = client.post(
@@ -141,6 +142,72 @@ def test_finish_restore_and_export_via_api(client_and_app, card: Path, tmp_path:
 
     docs = client.get("/api/export-docs?kind=jpeg").json()
     assert "Exports" in docs["text"]
+
+
+def test_v28_reopen_rescans_new_and_removed_files(client_and_app, card: Path):
+    client, app = client_and_app
+    sid = client.post("/api/sessions", json={"folder": str(card)}).json()["id"]
+    _wait_done(app, sid)
+    first = client.get(f"/api/sessions/{sid}/photos").json()["photos"][0]
+    client.post(f"/api/sessions/{sid}/actions", json={"photo_ids": [first["pid"]], "action": "rate", "value": 5})
+
+    make_jpeg(card / "100CANON" / "IMG_9999.JPG", texture=True)
+    client.post("/api/sessions", json={"folder": str(card)})
+    _wait_done(app, sid)
+    photos = {p["pid"]: p for p in client.get(f"/api/sessions/{sid}/photos?limit=100").json()["photos"]}
+    assert "100CANON/IMG_9999" in photos
+    assert photos[first["pid"]]["rating"] == 5  # V7: rescan preserves ratings
+
+    (card / "100CANON" / "IMG_9999.JPG").unlink()
+    client.post("/api/sessions", json={"folder": str(card)})
+    _wait_done(app, sid)
+    pids = {p["pid"] for p in client.get(f"/api/sessions/{sid}/photos?limit=100").json()["photos"]}
+    assert "100CANON/IMG_9999" not in pids
+
+
+def test_v28_old_format_rows_wiped_on_rescan(client_and_app, card: Path):
+    client, app = client_and_app
+    sid = client.post("/api/sessions", json={"folder": str(card)}).json()["id"]
+    _wait_done(app, sid)
+    store = app.state.store
+    from shotsift.core.discover import Photo as _Photo
+    from shotsift.core.metadata import PhotoMeta as _Meta
+    from shotsift.core.scoring import ScoredPhoto as _Scored
+
+    jpg = card / "100CANON" / "IMG_0001.JPG"
+    store.upsert_scored(
+        sid,
+        [
+            _Scored(
+                photo=_Photo(pid="100CANON/IMG_0001.JPG", folder=str(card), jpeg_path=str(jpg), name="IMG_0001"),
+                meta=_Meta(source="pillow"),
+            )
+        ],
+    )
+    store.apply_action(sid, ["100CANON/IMG_0001.JPG"], "rate", 4)
+    client.post("/api/sessions", json={"folder": str(card)})
+    _wait_done(app, sid)
+    assert store.get_photo(sid, "100CANON/IMG_0001.JPG") is None  # wiped fresh (Bryan decision)
+    assert store.get_photo(sid, "100CANON/IMG_0001") is not None
+
+
+def test_v28_second_open_while_scanning_starts_no_new_scan(client_and_app, card: Path):
+    import threading
+
+    client, app = client_and_app
+    sid = client.post("/api/sessions", json={"folder": str(card)}).json()["id"]
+    _wait_done(app, sid)
+    gate = threading.Event()
+    dummy = threading.Thread(target=gate.wait, daemon=True)
+    dummy.start()
+    app.state.scan_threads[sid] = dummy
+    try:
+        resp = client.post("/api/sessions", json={"folder": str(card)})
+        assert resp.json()["id"] == sid
+        assert app.state.scan_threads[sid] is dummy
+    finally:
+        gate.set()
+        dummy.join(timeout=5)
 
 
 def test_cli_parser_and_version():

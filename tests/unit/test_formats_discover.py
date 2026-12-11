@@ -55,6 +55,20 @@ def test_discover_skips_rejected_hidden_and_unknown(tmp_path: Path):
     assert names == {"IMG_0001", "IMG_0002"}  # DCIM recursion works, junk skipped
 
 
+def test_v28_pid_is_stable_stem_across_pair_halves(tmp_path: Path):
+    write_pair(tmp_path, "IMG_0001")
+    pair_pid = discover(tmp_path)[0].pid
+    assert pair_pid == "IMG_0001"
+    (tmp_path / "IMG_0001.CR3").unlink()
+    assert discover(tmp_path)[0].pid == pair_pid  # RAW gone, JPG keeps the pid (and its rating)
+
+
+def test_v28_duplicate_kind_gets_suffixed_pid(tmp_path: Path):
+    make_jpeg(tmp_path / "IMG_0002.JPG")
+    make_jpeg(tmp_path / "IMG_0002.JPEG")
+    assert {p.pid for p in discover(tmp_path)} == {"IMG_0002", "IMG_0002#2"}
+
+
 def test_discover_case_insensitive_stem_pairing(tmp_path: Path):
     make_jpeg(tmp_path / "img_0007.jpg")
     (tmp_path / "IMG_0007.CR3").write_bytes(b"raw")

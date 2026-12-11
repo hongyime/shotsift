@@ -262,6 +262,43 @@ class SessionStore:
         photos, _ = self.page_photos(session_id, 0, 1 << 30)
         return photos
 
+    def prune_missing(self, session_id: int, keep_pids: set[str]) -> int:
+        """Delete photos (and their actions/moves/state refs) not in `keep_pids` (V28)."""
+        import json as _json
+
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT pid FROM photos WHERE session_id=?", (session_id,)
+            ).fetchall()
+            gone = [r["pid"] for r in rows if r["pid"] not in keep_pids]
+            if not gone:
+                return 0
+            for pid in gone:
+                self._conn.execute(
+                    "DELETE FROM photos WHERE session_id=? AND pid=?", (session_id, pid)
+                )
+                self._conn.execute(
+                    "DELETE FROM actions WHERE session_id=? AND pid=?", (session_id, pid)
+                )
+                self._conn.execute(
+                    "DELETE FROM moves WHERE session_id=? AND pid=?", (session_id, pid)
+                )
+            sess = self._conn.execute(
+                "SELECT current_pid, selected_pids FROM sessions WHERE id=?", (session_id,)
+            ).fetchone()
+            if sess is not None:
+                try:
+                    selected = [p for p in _json.loads(sess["selected_pids"] or "[]") if p in keep_pids]
+                except ValueError:
+                    selected = []
+                current = sess["current_pid"] if sess["current_pid"] in keep_pids else ""
+                self._conn.execute(
+                    "UPDATE sessions SET current_pid=?, selected_pids=?, updated_at=? WHERE id=?",
+                    (current, _json.dumps(selected), _now(), session_id),
+                )
+            self._conn.commit()
+            return len(gone)
+
     def get_photo(self, session_id: int, pid: str) -> dict[str, Any] | None:
         with self._lock:
             row = self._conn.execute(

@@ -50,9 +50,12 @@ def _run_scan(app: FastAPI, session_id: int, folder: str) -> None:
             score_cache=getattr(app.state, "score_cache", None),
         )
         store.upsert_scored(session_id, result.scored)
+        store.prune_missing(session_id, {p.pid for p in photos})
         store.set_progress(session_id, "done", "done", len(photos), len(photos))
     except Exception as exc:  # noqa: BLE001 - surfaced via session status
         store.set_progress(session_id, "error", "error", 0, 0, error=str(exc))
+    finally:
+        app.state.scan_threads.pop(session_id, None)
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:

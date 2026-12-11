@@ -34,9 +34,9 @@ def create_session(request: Request, body: CreateSession):
         return JSONResponse({"error": f"folder does not exist: {folder}"}, status_code=400)
     store = request.app.state.store
     session_id = store.create_session(str(folder.resolve()))
-    existing = store.get_session(session_id)
-    # (Re)scan only when not already complete for this folder.
-    if not (existing and existing["status"] == "done"):
+    # Always (re)discover so new/removed files show up (V28); never run two scans at once.
+    thread = request.app.state.scan_threads.get(session_id)
+    if not (thread and thread.is_alive()):
         start_scan(request.app, session_id, str(folder.resolve()))
     return _session_payload(request, session_id)
 

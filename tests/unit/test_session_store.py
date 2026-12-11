@@ -119,6 +119,35 @@ def test_v26_duplicate_pid_one_undo_restores_original(tmp_path: Path):
     store.close()
 
 
+def test_v28_prune_missing_removes_photo_actions_and_state(tmp_path: Path):
+    folder = tmp_path / "card"
+    jpg1 = make_jpeg(folder / "IMG_0001.JPG", texture=True)
+    jpg2 = make_jpeg(folder / "IMG_0002.JPG", texture=True)
+    store = SessionStore(tmp_path / "db.sqlite")
+    sid = store.create_session(str(folder))
+    store.upsert_scored(
+        sid,
+        [
+            ScoredPhoto(
+                photo=Photo(pid=p, folder=str(folder), jpeg_path=str(j), name=p[:-4]),
+                meta=PhotoMeta(source="pillow"),
+            )
+            for p, j in (("IMG_0001", jpg1), ("IMG_0002", jpg2))
+        ],
+    )
+    store.apply_action(sid, ["IMG_0001"], "rate", 5)
+    store.apply_action(sid, ["IMG_0002"], "rate", 3)
+    store.set_state(sid, "IMG_0001", "loupe", ["IMG_0001", "IMG_0002"])
+    pruned = store.prune_missing(sid, {"IMG_0002"})
+    assert pruned == 1
+    assert store.get_photo(sid, "IMG_0001") is None
+    assert store.get_photo(sid, "IMG_0002")["rating"] == 3
+    assert [b["count"] for b in store.history(sid)] == [1]  # IMG_0001's action row gone
+    state = store.get_session(sid)
+    assert state["current_pid"] == "" and state["selected_pids"] == ["IMG_0002"]
+    store.close()
+
+
 def test_dhash_high_bit_roundtrips(tmp_path: Path):
     # Regression (found on deploy): dhash >= 2**63 overflowed SQLite INTEGER.
     store = SessionStore(tmp_path / "db.sqlite")
