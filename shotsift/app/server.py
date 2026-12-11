@@ -70,6 +70,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.exports: dict[int, dict[str, Any]] = {}
     app.state.exports_lock = threading.Lock()
     app.state.next_export_id = 1
+    app.state.export_locks: dict[str, threading.Lock] = {}  # per-destination job locks (V30)
+    app.state.finish_lock = threading.Lock()
     # Background scan threads tracked so tests/shutdown can join them.
     app.state.scan_threads: dict[int, threading.Thread] = {}
 

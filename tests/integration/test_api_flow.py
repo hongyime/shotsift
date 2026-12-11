@@ -210,6 +210,47 @@ def test_v28_second_open_while_scanning_starts_no_new_scan(client_and_app, card:
         dummy.join(timeout=5)
 
 
+def test_v30_second_export_to_same_dest_is_409(client_and_app, card: Path, tmp_path: Path, monkeypatch):
+    import threading
+    import time
+
+    import shotsift.app.routes.exports as exports_mod
+
+    client, app = client_and_app
+    sid = client.post("/api/sessions", json={"folder": str(card)}).json()["id"]
+    _wait_done(app, sid)
+    gate = threading.Event()
+
+    def slow_export(*args, **kwargs):
+        gate.wait(timeout=30)
+        return {"event_dir": str(tmp_path / "o" / "evt"), "exported": 0, "photos": 0, "failures": [], "resumed": 0}
+
+    monkeypatch.setattr(exports_mod, "run_export", slow_export)
+    body = {"session_id": sid, "dest": str(tmp_path / "o"), "event_name": "evt", "min_rating": 3, "kinds": "jpeg", "resolve_mode": "never"}
+    first = client.post("/api/exports", json=body)
+    assert first.status_code == 200, first.text
+    second = client.post("/api/exports", json=body)
+    assert second.status_code == 409
+    gate.set()
+    for _ in range(100):
+        if client.get(f"/api/exports/{first.json()['id']}").json()["status"] == "done":
+            break
+        time.sleep(0.05)
+
+
+def test_v30_finish_while_locked_is_409(client_and_app, card: Path):
+    client, app = client_and_app
+    sid = client.post("/api/sessions", json={"folder": str(card)}).json()["id"]
+    _wait_done(app, sid)
+    assert app.state.finish_lock.acquire(blocking=False)
+    try:
+        assert client.post(f"/api/sessions/{sid}/finish", json={}).status_code == 409
+        assert client.post(f"/api/sessions/{sid}/restore", json={}).status_code == 409
+    finally:
+        app.state.finish_lock.release()
+    assert client.post(f"/api/sessions/{sid}/finish", json={}).status_code == 200
+
+
 def test_cli_parser_and_version():
     import subprocess
     import sys

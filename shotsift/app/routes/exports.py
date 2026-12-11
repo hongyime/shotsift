@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import threading
+from pathlib import Path
 
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
@@ -10,6 +11,7 @@ from pydantic import BaseModel
 
 from ...export.copy import estimate_export, run_export
 from ...export.docs import EXPORT_DOCS_BLOCK, export_docs_text
+from ...library.filenames import safe_filename
 
 router = APIRouter()
 
@@ -24,7 +26,16 @@ class ExportBody(BaseModel):
     xmp: bool = False
 
 
-def _start(request: Request, session_id: int, body: ExportBody) -> dict:
+def _acquire_export_lock(request: Request, body: ExportBody) -> threading.Lock | None:
+    """One running export per destination/event (V30); None means busy (409)."""
+    app = request.app
+    key = str(Path(body.dest).resolve() / (safe_filename(body.event_name) or "event"))
+    with app.state.exports_lock:
+        lock = app.state.export_locks.setdefault(key, threading.Lock())
+    return lock if lock.acquire(blocking=False) else None
+
+
+def _start(request: Request, session_id: int, body: ExportBody, lock: threading.Lock) -> dict:
     app = request.app
     store = app.state.store
     photos = store.all_photos(session_id)
@@ -64,6 +75,8 @@ def _start(request: Request, session_id: int, body: ExportBody) -> dict:
         except Exception as exc:  # noqa: BLE001 - surfaced in job state
             with app.state.exports_lock:
                 app.state.exports[export_id].update(status="error", error=str(exc))
+        finally:
+            lock.release()
 
     threading.Thread(target=run, daemon=True).start()
     return app.state.exports[export_id]
@@ -77,14 +90,20 @@ def create_export(request: Request, body: ExportBody):
         return JSONResponse({"error": "session not found"}, status_code=404)
     if not body.dest:
         return JSONResponse({"error": "dest is required"}, status_code=400)
-    return _start(request, body.session_id, body)
+    lock = _acquire_export_lock(request, body)
+    if lock is None:
+        return JSONResponse({"error": "an export to this destination is already running"}, status_code=409)
+    return _start(request, body.session_id, body, lock)
 
 
 @router.post("/api/sessions/{session_id}/exports")
 def create_session_export(request: Request, session_id: int, body: ExportBody):
     if request.app.state.store.get_session(session_id) is None:
         return JSONResponse({"error": "session not found"}, status_code=404)
-    return _start(request, session_id, body)
+    lock = _acquire_export_lock(request, body)
+    if lock is None:
+        return JSONResponse({"error": "an export to this destination is already running"}, status_code=409)
+    return _start(request, session_id, body, lock)
 
 
 @router.get("/api/exports/{export_id}")

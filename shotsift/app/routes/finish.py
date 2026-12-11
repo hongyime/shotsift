@@ -15,10 +15,14 @@ def do_finish(request: Request, session_id: int):
     store = request.app.state.store
     if store.get_session(session_id) is None:
         return JSONResponse({"error": "session not found"}, status_code=404)
+    if not request.app.state.finish_lock.acquire(blocking=False):
+        return JSONResponse({"error": "a Finish/Restore is already running"}, status_code=409)
     try:
         result = finish(store, session_id, store.all_photos(session_id))
     except MovesError as exc:
         return JSONResponse({"error": str(exc)}, status_code=400)
+    finally:
+        request.app.state.finish_lock.release()
     return result
 
 
@@ -27,8 +31,12 @@ def do_restore(request: Request, session_id: int):
     store = request.app.state.store
     if store.get_session(session_id) is None:
         return JSONResponse({"error": "session not found"}, status_code=404)
+    if not request.app.state.finish_lock.acquire(blocking=False):
+        return JSONResponse({"error": "a Finish/Restore is already running"}, status_code=409)
     try:
         result = restore(store, session_id)
     except OSError as exc:
         return JSONResponse({"error": str(exc)}, status_code=400)
+    finally:
+        request.app.state.finish_lock.release()
     return result

@@ -285,19 +285,23 @@ function init() {
     if (!S.sessionId) return;
     const rejected = S.photos.filter((p) => p.rejected && !p.moved).length;
     if (!window.confirm(`Move ${rejected} rejected photo(s) (both halves of pairs) into _rejected/ beside the originals? Nothing is deleted; Restore reverses this.`)) return;
+    const btn = $("finishBtn");
+    btn.disabled = true; // V30: server also 409s a concurrent Finish
     try {
       const result = await api(`/api/sessions/${S.sessionId}/finish`, { method: "POST", body: "{}" });
       await loadPhotos();
-      alert(`Finished: moved ${result.moved_files} file(s).`);
-    } catch (e) { alert(e.message); }
+      alert(`Finished: moved ${result.moved_files} file(s).${result.errors?.length ? ` ${result.errors.length} missing file(s) — see History.` : ""}`);
+    } catch (e) { alert(e.message); } finally { btn.disabled = false; }
   });
   $("restoreBtn").addEventListener("click", async () => {
     if (!S.sessionId) return;
+    const btn = $("restoreBtn");
+    btn.disabled = true;
     try {
       const result = await api(`/api/sessions/${S.sessionId}/restore`, { method: "POST", body: "{}" });
       await loadPhotos();
-      alert(`Restored ${result.restored_files} file(s).`);
-    } catch (e) { alert(e.message); }
+      alert(`Restored ${result.restored_files} file(s).${result.errors?.length ? ` ${result.errors.length} file(s) missing from _rejected/.` : ""}`);
+    } catch (e) { alert(e.message); } finally { btn.disabled = false; }
   });
 
   installKeys((e) => {

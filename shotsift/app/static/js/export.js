@@ -47,6 +47,8 @@ export function initExport(closeModal) {
   document.getElementById("exportStartBtn").addEventListener("click", async () => {
     const status = document.getElementById("exportStatus");
     const bar = document.getElementById("exportProgress");
+    const startBtn = document.getElementById("exportStartBtn");
+    startBtn.disabled = true; // V30: server also 409s a concurrent export to this dest
     status.textContent = "";
     try {
       const job = await api("/api/exports", {
@@ -69,19 +71,22 @@ export function initExport(closeModal) {
           bar.value = cur.done || 0;
           if (cur.status === "done") {
             window.clearInterval(timer);
+            startBtn.disabled = false;
             const r = cur.result || {};
             status.textContent = `Exported ${r.exported} files to ${r.event_dir}` +
               ((r.failures || []).length ? ` — ${r.failures.length} failure(s): ` +
                 r.failures.map((f) => `${f.file}: ${f.error}`).join("; ") : "");
           } else if (cur.status === "error") {
             window.clearInterval(timer);
+            startBtn.disabled = false;
             status.textContent = `Export failed: ${cur.error}`;
           } else {
             status.textContent = `Exporting ${cur.done}/${cur.total} ${cur.current || ""}`;
           }
-        } catch (e) { window.clearInterval(timer); status.textContent = e.message; }
+        } catch (e) { window.clearInterval(timer); startBtn.disabled = false; status.textContent = e.message; }
       }, 400);
     } catch (e) {
+      startBtn.disabled = false;
       status.textContent = e.message;
     }
     void el;
