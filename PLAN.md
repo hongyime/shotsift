@@ -211,7 +211,8 @@ Final local run: `pytest` 101 passed (93 % coverage) · `-m e2e` 5 passed ·
 | T24 acceptance | `scripts/acceptance.py` → `reports/acceptance-2026-12-09-linux.md` (builder-run; independent evaluator run still pending per protocol) |
 
 | T25–T33 improvements (2026-12-11) | Score cache + spawn pool, resume races found by e2e (debounced persist capture-at-schedule; sort_mode persisted; form-restore guard) | Built + tested: 53 unit/integration + 6 e2e (range-select bulk + one-batch undo, sort, resume-after-reload, prefetch, export estimate); resume/export-resume/estimate tests green |
-| VG4 weekly-raw dispatch | `gh workflow run` → HTTP 403 API rate limit (shared quota) at attempt time | Retry pending quota reset; scheduled Mondays unaffected |
+| VG4 weekly-raw dispatch | First dispatch: rate-limited (403). After quota reset: run 48731937986 raw job failed instantly on a bogus `actions/cache` SHA pin → fixed to `@v4` (`e3442fe`) → re-dispatch 48732542110: **raw job SUCCESS** (corpus fetched in CI, matrix green incl. named Z9 gap), all other jobs success | VG4 done |
+| VG1 independent evaluator | Fresh-context general subagent on clean clone → `APIError: Insufficient Balance` (subagent pool credits exhausted, same failure as earlier delegations) | VG1 remains OPEN — needs an evaluator session with credits or Bryan; builder harness report is not substituted as the verdict |
 | VG5 visual QA | Screenshots regenerated via `scripts/screenshots.py` (5 PNGs committed); by-eye tool unavailable twice | Geometry audit clean at 1400×900; by-eye PASS still pending |
 
 Suites: `pytest` 52+ passed (coverage ≥85% gate on `shotsift/`) · `-m e2e` 2 passed ·

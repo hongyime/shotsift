@@ -16,7 +16,7 @@ the next improvements, specced in SPEC.md §T as T25–T33.
 | VG1 | Independent evaluator acceptance run (protocol §§1–9) | P1 | Evaluator agent (≠ builder) | 1–2 h | Any claim of verified PASS |
 | VG2 | Real Resolve 21 import test (RAW + TIFF, rating-folder bins) | P1 | Bryan | 30 min | "Resolve-ready" claim (G6) |
 | VG3 | Bryan's Canon RAW samples in the `-m raw` matrix | P2 | Bryan | 10 min | Canon-first confidence (T3/T4) |
-| VG4 | Weekly `-m raw` CI job never yet executed | P2 | Any agent with `gh` auth | 10 min + CI time | Corpus-drift detection (T22) |
+| VG4 | Weekly `-m raw` CI job never yet executed | done | Any agent with `gh` auth | — | Corpus-drift detection (T22); first dispatch run 48732542110 raw job SUCCESS 2026-12-11 (after fixing a bogus actions/cache SHA pin) |
 | VG5 | Visual QA by eye at 1400×900 and 1280×720 | P2 | Evaluator (inside VG1) | 30 min | UX sign-off (§6 of protocol); screenshots regenerated, geometry audit clean, by-eye pending |
 | VG6 | STATE.md stale "T21/T22 pending CI" line | done | — | — | Fixed in the speccing commit; SPEC all-done + CI green on `40e4a97` |
 
@@ -41,8 +41,13 @@ not build v0.3, fresh session, clean clone of `origin/main`:
 Done when: a committed evaluator report exists at a HEAD ≥ the build commits,
 written by a session that is not the builder's.
 
-Status 2026-12-11: attempted via a fresh subagent — see final report notes in PLAN.md
-build log (VG1 remains open until an evaluator report is committed).
+Status 2026-12-11: ATTEMPTED AND BLOCKED — a fresh-context general subagent was
+dispatched on a clean clone at HEAD `e3442fe`+ and died immediately with
+`APIError: Insufficient Balance` (the same subagent credit pool that failed the
+earlier writing delegations). VG1 remains OPEN: it needs an evaluator session
+with available credits (or Bryan running the protocol). The builder does not
+self-certify in its place; the builder-run harness reports remain evidence,
+not the VG1 verdict.
 
 ### VG2 — Real Resolve 21 import test (P1, owner: Bryan)
 
@@ -86,6 +91,11 @@ gh run watch <id>                    # confirm raw job green + corpus cache popu
 Note: `gh` API rate limits were hit repeatedly during the build (shared user
 quota); if dispatch/list calls 403, wait and retry — the schedule will also catch it.
 Done when: one completed green `raw` job run exists (manual or scheduled).
+
+Status 2026-12-11: DONE — manual dispatch run 48732542110 (head `e3442fe`):
+raw job SUCCESS (corpus fetched in CI, `-m raw` green incl. named Z9 HE gap),
+all other jobs also success. First attempt 48731937986 failed only on a bogus
+`actions/cache` SHA pin in the workflow (fixed to `@v4` in `e3442fe`).
 
 ### VG5 — Visual QA by eye (P2, inside VG1 §6)
 

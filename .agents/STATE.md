@@ -14,10 +14,11 @@ Build evidence: `PLAN.md` v0.3 build log; machine-readable gate: `reports/accept
   `-m perf` 1 (V13 extrapolated 167s/2000, thumbs 1.04s), `-m raw` 1 (10/10 preview +
   EXIF; 9/10 16-bit TIFF, Nikon Z9 HE gap = SPEC B1/V14), ruff clean.
 - The L390 v0.2 container and images are removed. There is no server/Docker/app to stop.
-- Pending (detail: verification backlog VG1–VG6): (1) evaluator-agent acceptance run;
-  (2) Bryan's Canon RAW samples in `tests/fixtures/raw/local/` (optional, gitignored);
-  (3) real Resolve 21 import test (VG2); weekly `-m raw` first run via manual dispatch (VG4);
-  visual QA by eye inside VG1 (VG5). Improvements T25–T33 built 2026-12-11 (score cache, resume, multi-select, queue, export estimate/resume, undo history, cache admin, prefetch).
+- Pending (detail: verification backlog VG1–VG6): VG1 independent evaluator run BLOCKED
+  2026-12-11 (fresh subagent died on Insufficient Balance; needs a credited evaluator
+  session or Bryan); VG2 real Resolve 21 import test (Bryan); VG3 Bryan's Canon RAW
+  samples (optional); VG5 by-eye visual PASS (tool unavailable; screenshots committed).
+  VG4 weekly-raw dispatch DONE (run 48732542110 raw SUCCESS). Improvements T25–T33 built.
 - Executing-agent rules stand: follow SPEC §T, test-first, STATE updated per commit,
   read back before claiming done. Fleet default: Herdr shared-main, Codex terra lead.
 - Known limits: macOS untested; no taste model/Hailo (deferred, as in v0.2);
