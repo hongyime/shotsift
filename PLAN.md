@@ -217,3 +217,26 @@ Final local run: `pytest` 101 passed (93 % coverage) · `-m e2e` 5 passed ·
 
 Suites: `pytest` 52+ passed (coverage ≥85% gate on `shotsift/`) · `-m e2e` 2 passed ·
 `-m perf` 1 passed · `-m raw` 1 passed (1 named LibRaw gap) · `ruff` clean.
+
+---
+
+## Audit hardening batch (2026-12-11) — specced, not built
+
+Whole-repo ponytail audit (20 findings) turned into specced items: SPEC.md gains
+goal G11, invariants V24–V38, tasks T34–T53 (§T) and bugs B2–B8 (§B); detail,
+dependencies, sizes, and execution waves live in
+`.agents/handoffs/2026-12-11-audit-spec-plan.md`. Docs only — nothing built.
+Bryan's go-ahead to start building (wave 1: T37, T36, T39, T34→T35) is the gate.
+
+| Wave | Tickets | Theme |
+|---|---|---|
+| 1 — Must integrity | T37 scan isolation, T36 bulk atomicity, T39 Finish/Restore honesty, T34+T35 export resume/output integrity | Failure paths stop losing or misreporting work |
+| 2 — Must | T38 re-discovery + stable pid (L), T40 single-job locks | No frozen sessions, no concurrent overwrites |
+| 3 — Should | T44 metadata camera, T43 RAW orientation, T45 blink rule, T41 loupe window, T42 burst span/Compare bounds, T47 atomic cache, T46 batched writes | Correct hints/previews at 2,000-photo load |
+| 4 — Nice | T48 linear bursts, T49 table-once, T51 CLI launch, T50 token cookie | Small races and waste removed |
+| 5 — Lean | T52 dead code, T53 merged helpers + single dependency list | ≈ −80 lines, −0 dependencies possible |
+
+Order constraints: one owner per file on shared main (`session.py` T36→T38→T46→T53,
+`pipeline.py` T37→T43→T45→T46→T53, `copy.py` T34→T35→T46→T49→T53). Batch gate:
+`scripts/acceptance.py` green plus the independent evaluator protocol (VG1 stays
+open and is not closed by this batch).

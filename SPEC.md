@@ -1,11 +1,16 @@
 # SPEC: ShotSift v0.3 — local culling app
 
 Status: **APPROVED** (Bryan, 2026-12-09). Build agents execute §T with `build --next`.
+Audit hardening batch T34–T53 specced 2026-12-11 (status **SPECCED, not built**):
+twenty findings from the 2026-12-11 whole-repo ponytail audit, mapped 1:1 to
+T34–T53, invariants V24–V38, bugs B2–B8. Detail + execution order:
+`.agents/handoffs/2026-12-11-audit-spec-plan.md`.
 
 > Read order: this file is authoritative. Per-ticket detail:
-> `.agents/handoffs/2026-12-09-shotsift-v03-tickets.md`. Final evaluation by a
+> `.agents/handoffs/2026-12-09-shotsift-v03-tickets.md` (T1–T24),
+> `.agents/handoffs/2026-12-11-audit-spec-plan.md` (T34–T53). Final evaluation by a
 > *different* agent: `.agents/handoffs/2026-12-09-shotsift-v03-acceptance.md`.
-> Human summary of decisions: `PLAN.md` (v0.3 section).
+> Human summary of decisions: `PLAN.md` (v0.3 section + audit-hardening section).
 
 ## Context
 
@@ -68,6 +73,7 @@ self-contained .exe.
 - G8: tidy codebase: `shotsift/` package, Stage I material archived, server/Docker code removed.
 - G9: re-culling unchanged photos reuses prior scores — no re-decode, no re-detect — and reopening a session resumes at the same photo, view, and selection.
 - G10: bulk triage is keyboard-fast at 2,000 photos (range multi-select, worst-first queue), and a large export can be preflight-estimated and resumed instead of restarted.
+- G11: failure paths are as safe as the happy path: a failed copy, move, scan, or resume never corrupts, overwrites, or silently mis-reports files (audit batch T34–T53, V24–V38).
 
 ## §C Contracts
 
@@ -110,6 +116,21 @@ self-contained .exe.
 - V21: undo/redo walk the action-batch history (C9) step by step; any new action clears the redo stack. History reflects only user actions and accept-ai.
 - V22: cache clear deletes only derivative files under the cache dir (thumbs/previews), never originals or the session DB; reported stats bytes equal the actual on-disk sizes of those dirs.
 - V23: preview prefetch (loupe/grid neighbours) never breaks V8: at most ~300 grid cards exist in the DOM, prefetched previews live only in the browser HTTP cache, and prefetch is bounded (neighbours within a small fixed window).
+- V24: a resumed export file is skipped only when its recorded destination, rating folder, and size all match what the current plan would produce; a TIFF resumes only when the file on disk matches the recorded TIFF size (never the RAW size). A rating change between runs therefore re-files the photo instead of leaving it in the old folder while the manifest claims the new one (T34).
+- V25: a failed copy or TIFF leaves no output file behind: the half-made destination is removed before the failure is recorded, and no partial file ever sits unlisted in a rating folder (T35, strengthens V5).
+- V26: a bulk action is atomic and idempotent: the action and value are validated before any row is written or deleted, duplicate pids in one batch count once, a failed batch changes nothing (redo history included), and undo applies a batch newest-first so every photo returns to its pre-batch rating/rejected state (T36, strengthens V17/V21).
+- V27: one unscorable photo never fails a scan: per-photo scoring errors become `preview_ok=False` records (still listed, V3) and the remaining photos are scored, cached, and saved (T37).
+- V28: opening a folder always re-discovers it (score-cache hits make this cheap): new files appear, vanished files' rows are pruned (with their actions/moves rows and any persisted selection/current pointers to them), and a photo id stays stable when a RAW+JPEG pair gains or loses a half. Existing pre-T38 databases are wiped fresh on first rescan under the new pid format (Bryan, 2026-12-11: no migration — ratings in old-format rows are discarded, the score cache is unaffected). At most one scan per session runs at a time (T38, strengthens V7/V15).
+- V29: `moved` and `restored` are only ever recorded for files that actually moved: a missing source or destination is reported as a per-file error and stays pending/retryable, never silently marked done (T39, strengthens V1).
+- V30: at most one Finish and one export write to a given destination at a time; a concurrent request is rejected (409) instead of racing output names, and the UI disables the triggering button while a job runs (T40, strengthens V1/V5).
+- V31: the loupe filmstrip is windowed like the grid: at most ~61 thumbnail elements exist in the DOM regardless of photo count, rebuilt only when the current photo leaves the window (T41, extends V8/V23 to the loupe).
+- V32: a burst has a bounded span and Compare a bounded DOM: bursts split when their total time span exceeds the cap, and Compare loads previews lazily/windowed instead of one full preview per burst member (T42).
+- V33: previews are upright for every format: the stored EXIF orientation is applied in the JPEG, RAW-thumb, embedded-scan, and develop branches alike, and orientation is part of the derivative cache key (T43, extends V3).
+- V34: metadata keeps make/model even when no capture datetime exists (the lower rungs fill datetime from mtime); a RAW with a camera identity but no datetime never loses its `camera_key` (T44).
+- V35: the Blink hint requires most detected faces to be closed and each judged face to be large enough to judge; one blinking face in a group, or a tiny smooth face, never marks the whole photo Blink (T45).
+- V36: bookkeeping writes are batched: scan progress, score-cache puts, and export-state writes commit O(1) times per batch rather than once per photo/file, with no change to the data they record (T46).
+- V37: derivative cache entries are written atomically (temp file + rename, the export-state pattern) and keyed by size + `mtime_ns`, so concurrent readers never see a torn JPEG and a same-second same-size replacement never serves a stale thumb (T47, strengthens T8/V15 keying).
+- V38: the per-launch token is exchanged once at bootstrap for an HttpOnly cookie; mutating API calls require the header or cookie (a token in the query string alone is not enough for POST), thumbnail/preview URLs rely on the cookie instead of carrying `?t=`, and no token is kept in `sessionStorage` (T50, strengthens V4).
 
 Risks → mitigations: a new body unknown to LibRaw → embedded-JPEG scan fallback (V3),
 plus weekly corpus CI; pyexiv2 isn't thread-safe → one per worker process; SD card
@@ -156,6 +177,26 @@ localhost → token + Host check (V4).
 | T31 | Undo history panel + redo (C9) | shotsift/library/session.py, shotsift/app/routes/actions.py, shotsift/app/static/js/app.js | V21 tests: history lists batches, undo/redo walk, new action clears redo; e2e panel flow | done31
 | T32 | Cache management: stats + clear per kind (C10) in a Settings section | shotsift/library/cache.py, shotsift/app/routes/cache.py, shotsift/app/static/index.html | V22 tests: stats bytes match disk; clear removes only derivatives, DB+originals intact | done32
 | T33 | Preview prefetch: bounded neighbour prefetch around loupe current and grid viewport | shotsift/app/static/js/loupe.js, shotsift/app/static/js/grid.js | e2e: network log shows ±N preview prefetches; V8 DOM card cap still holds with 2,000 photos | done33
+| T34 | Audit 1 (B2): resumable export verifies recorded size + folder; rating change re-files instead of misreporting | shotsift/export/copy.py | V24 tests: truncated TIFF is regenerated (not resumed); 5★→3★ rerun files the photo under 3 stars and the manifest matches the tree | specced |
+| T35 | Audit 2 (B3): failed copy/TIFF deletes its half-made output before recording the failure | shotsift/export/copy.py | V25 tests: size-mismatch copy and failing TIFF leave no file in the rating/`_resolve_tiff` folders; rerun produces exactly one good file | specced |
+| T36 | Audit 3 (B4): bulk action atomicity — validate before mutating, dedupe pids, undo newest-first | shotsift/library/session.py | V26 tests: invalid value leaves photos + redo history untouched; `[pid,pid]` rate then one undo restores the pre-batch state; existing V17/V21 tests green | specced |
+| T37 | Audit 4 (B5): one bad photo yields a `preview_ok=False` record instead of aborting the scan | shotsift/core/pipeline.py, shotsift/app/server.py | V27 tests: a photo forced to raise mid-pool and sequentially still completes the scan; all other scores saved; progress reaches done | specced |
+| T38 | Audit 5 (B6): reopen always re-discovers (prune gone, add new), one scan per session, stable pid; pre-T38 DBs wiped fresh (no migration, Bryan 2026-12-11) | shotsift/app/routes/sessions.py, shotsift/app/server.py, shotsift/core/discover.py, shotsift/library/session.py | V28 tests: files added/removed between opens appear/vanish with ratings intact; RAW deleted keeps rating via stable pid; second concurrent open starts no second scan; old-format rows are pruned cleanly (photos/actions/moves/state) on first rescan | specced |
+| T39 | Audit 6 (B7): Finish/Restore report missing files as errors; moved/restored flags only on real moves | shotsift/library/moves.py | V29 tests: finish with missing pair half reports it and does not mark moved; restore with missing dest stays pending and retryable; happy-path round-trip tests green | specced |
+| T40 | Audit 7 (B8): single Finish/export job per destination (server 409 + UI disable) | shotsift/app/routes/exports.py, shotsift/app/routes/finish.py, shotsift/library/moves.py, shotsift/export/copy.py, shotsift/app/static/js/app.js, shotsift/app/static/js/export.js | V30 tests: parallel export POSTs to same dest and parallel Finish calls — second is 409, sentinel files byte-identical, no overwrite on Linux or Windows | specced |
+| T41 | Audit 8: windowed loupe filmstrip (~±30 around current) | shotsift/app/static/js/loupe.js | V31 e2e: with 2,000 photos the loupe DOM holds ≤~61 thumbnails after several arrow moves; filmstrip click still jumps correctly | specced |
+| T42 | Audit 9: burst span cap + lazy/windowed Compare previews | shotsift/core/scoring.py, shotsift/app/static/js/compare.js | V32 tests: frames every 2s for 30 min split into multiple bursts; e2e Compare on a large burst issues bounded preview requests | specced |
+| T43 | Audit 10: apply stored orientation in all preview branches; orientation in cache key | shotsift/core/preview.py, shotsift/core/pipeline.py, shotsift/library/cache.py, shotsift/app/routes/sessions.py | V33 tests: portrait RAW fixture (orientation 6) previews upright in scoring and derivatives; JPEG transpose test stays green; cache key differs by orientation | specced |
+| T44 | Audit 11: keep pyexiv2 make/model when datetime is missing; lower rungs fill the rest | shotsift/core/metadata.py | V34 tests: mocked pyexiv2 with make/model but no datetime on a `.CR3` path returns camera_key intact with mtime-filled capture | specced |
+| T45 | Audit 12: Blink only when most judgeable faces are closed | shotsift/core/pipeline.py, shotsift/core/vision.py, shotsift/core/scoring.py | V35 tests: multi-face case with one closed eye is not Blink; tiny-face case is not Blink; single-face blink still hints Blink; fixture photo exercised | specced |
+| T46 | Audit 13: batch progress, score-cache, and export-state writes (no per-item commits/rewrites) | shotsift/library/session.py, shotsift/library/score_cache.py, shotsift/core/pipeline.py, shotsift/export/copy.py | V36 tests: progress writes throttled (counted), score cache batch-commits, export state flushes every N files + at end; V20 resume tests still green; counted state-write volume for 200 files down ≥100× | specced |
+| T47 | Audit 14: atomic derivative-cache writes (temp + rename) and `mtime_ns` cache key | shotsift/library/cache.py | V37 tests: concurrent `get()` never observes a partial file; same-size same-second replacement regenerates; stats/clear still agree with disk (V22) | specced |
+| T48 | Audit 15: linear burst partitioning (no `s not in timed` quadratic scan) | shotsift/core/scoring.py | Grouping results identical on existing burst tests; measured 2,000-frame grouping < 0.2 s (was ~2.0 s) | specced |
+| T49 | Audit 16: load the Resolve support table once, reuse the plan's supported flag | shotsift/export/resolve_support.py, shotsift/export/copy.py | Table file opened once per process (counted in test); estimate/export decisions unchanged (V19 tests green) | specced |
+| T50 | Audit 17: token bootstrap → HttpOnly cookie; POST requires header/cookie, not `?t=`; drop sessionStorage token | shotsift/app/server.py, shotsift/app/static/js/api.js, shotsift/cli.py | V38 tests: bootstrap sets cookie; POST with query token only → 401; img URLs carry no token; stale-token tab recovers via fresh bootstrap; V4 Host/token tests updated and green | specced |
+| T51 | Audit 18: quote the `--folder` launch URL; keep the bound socket (or retry ports) instead of the free-port race | shotsift/cli.py | Launch with a folder containing spaces/`#`/`&` opens the right folder; an occupied preferred port fails clearly or falls through to a free one, per the documented behaviour | specced |
+| T52 | Audit 19: delete verified-dead code (burst_of, rate_burst_best, test-only pair_key/is_known_image, select.py shim, FaceResult.focus_score, MetadataReader._local, void-el import) | shotsift/core/scoring.py, shotsift/core/formats.py, shotsift/core/vision.py, shotsift/core/metadata.py, shotsift/export/select.py, shotsift/app/static/js/export.js, tests/unit/test_formats_discover.py | Whole-tree grep (incl. tests/scripts/config) shows no callers; suite + coverage gate green with the dead tests removed | specced |
+| T53 | Audit 20: merge duplicate helpers (unique-name, batch-apply loop, JPEG decode, shift-select) and single-source the dependency list + `.env.example` | shotsift/library/moves.py, shotsift/export/copy.py, shotsift/library/session.py, shotsift/core/preview.py, shotsift/app/static/js/app.js, pyproject.toml, requirements.txt, .env.example | One `_unique`, one batch-apply path, one decode path, one shift-select helper; dependencies in exactly one file and setup/CI still install cleanly; `.env.example` lists only variables the code reads; full suite green | specced |
 
 ## §B Bugs (backprop)
 
@@ -166,3 +207,10 @@ new invariant in §I. None filed yet.
 | ID | Bug | Root cause | New invariant |
 |---|---|---|---|
 | B1 | Nikon Z9 HE (.NEF) TIFF development fails: LibRaw identifies the file but postprocess raises "Unsupported file format" (verified 2026-12-09 on the raw.pixls.us Z9 HE sample; preview thumb still extracts) | LibRaw 0.22.2 (rawpy 0.28.0) does not decode Nikon High-Efficiency NEF | V14 |
+| B2 | Resumed export accepts a truncated TIFF as good and files a re-rated photo in its old folder while the manifest claims the new one (audit 2026-12-11, reproduced) | TIFF resume falls back to existence-only; resume key ignores rating folder (copy.py:181-243) | V24 (T34) |
+| B3 | Failed export copy/TIFF leaves the half-made file in the rating folder; rerun adds a `-2` twin beside the broken original (audit 2026-12-11, reproduced) | Failure path records the error but never removes the destination it created (copy.py:204-211) | V25 (T35) |
+| B4 | Duplicate pid in one bulk action survives undo; an invalid rate value deletes the redo stack before raising (audit 2026-12-11, reproduced) | Undo replays prev-state oldest-first; redo rows are deleted before validation with no rollback (session.py:290-354) | V26 (T36) |
+| B5 | One photo that raises in scoring aborts the whole scan; all scores and cache writes are lost (audit 2026-12-11, reproduced) | `_score_one` has no per-photo guard; pool failure discards finished results; save happens once at the end (pipeline.py:39-175) | V27 (T37) |
+| B6 | A `done` session never re-discovers its folder (new files invisible, gone files linger); double-open starts duplicate scans; pid changes when a pair loses its RAW half, orphaning the rating (audit 2026-12-11) | Open handler gates on `status == done`; no running-scan guard; pid is the first filename alphabetically; upsert never prunes (sessions.py:36-41, discover.py:69-72) | V28 (T38) |
+| B7 | Finish marks photos moved when their files are already missing; Restore marks missing destinations restored while `moved` stays true (audit 2026-12-11) | Missing files are skipped, then flags are set unconditionally (moves.py:42-53, 82-92) | V29 (T39) |
+| B8 | Two concurrent Finish/export jobs race output names and can overwrite each other's files (audit 2026-12-11) | Check-then-write name picking with per-job state only; no server lock; UI buttons stay enabled (moves.py:18-49, copy.py:98-212) | V30 (T40) |

@@ -4,6 +4,10 @@
 -> `.agents/handoffs/2026-12-09-shotsift-v03-tickets.md` ->
 `.agents/handoffs/2026-12-09-v03-verification-backlog.md` (VG1–VG6 triage + T25–T33 order) ->
 `.agents/handoffs/2026-12-09-shotsift-v03-acceptance.md` (evaluator protocol).
+**Audit batch (2026-12-11, specced not built):** 20 whole-repo audit findings mapped 1:1 to
+SPEC T34–T53 / invariants V24–V38 / bugs B2–B8, goal G11 ->
+`.agents/handoffs/2026-12-11-audit-spec-plan.md` (per-ticket detail + wave/owner execution order).
+Next build step when Bryan says go: Wave 1 (T37, T36, T39, T34→T35).
 Build evidence: `PLAN.md` v0.3 build log; machine-readable gate: `reports/acceptance-2026-12-11-linux.md` (latest).
 
 - v0.3 built 2026-12-09 on L390 and deployed locally: run `.venv/bin/python -m shotsift`
