@@ -7,24 +7,14 @@ import shutil
 from pathlib import Path
 from typing import Any
 
+from .filenames import unique_path
+
 REJECTED_DIRNAME = "_rejected"
 REJECTED_TXT = "SHOTSIFT-REJECTED.txt"
 
 
 class MovesError(RuntimeError):
     pass
-
-
-def _unique_dest(dest: Path) -> Path:
-    if not dest.exists():
-        return dest
-    stem, suffix, parent = dest.stem, dest.suffix, dest.parent
-    n = 2
-    while True:
-        cand = parent / f"{stem}-{n}{suffix}"
-        if not cand.exists():
-            return cand
-        n += 1
 
 
 def finish(store: Any, session_id: int, photos: list[dict[str, Any]]) -> dict[str, Any]:
@@ -54,7 +44,7 @@ def finish(store: Any, session_id: int, photos: list[dict[str, Any]]) -> dict[st
                     continue
                 dest_dir = src_path.parent / REJECTED_DIRNAME
                 dest_dir.mkdir(parents=True, exist_ok=True)
-                dest = _unique_dest(dest_dir / src_path.name)
+                dest = unique_path(dest_dir / src_path.name)
                 shutil.move(str(src_path), str(dest))
                 move_id = store.record_move(session_id, photo["pid"], "finish", str(src_path), str(dest))
                 moved.append((move_id, photo["pid"], str(src_path), str(dest)))
@@ -96,7 +86,7 @@ def restore(store: Any, session_id: int) -> dict[str, Any]:
             errors.append({"pid": move["pid"], "file": dest.name, "error": "finished file missing"})
             continue
         src.parent.mkdir(parents=True, exist_ok=True)
-        target = _unique_dest(src) if src.exists() else src
+        target = unique_path(src) if src.exists() else src
         shutil.move(str(dest), str(target))
         store.mark_restored(move["id"])
         store.set_moved(session_id, move["pid"], False)

@@ -120,6 +120,16 @@ async function refreshCacheStats() {
   } catch { target.textContent = "cache: unavailable"; }
 }
 
+function extendSelection(delta) {
+  if (S.anchorIndex == null) S.anchorIndex = S.current;
+  move(delta);
+  const list = visiblePhotos();
+  const [a, b] = [Math.min(S.anchorIndex, S.current), Math.max(S.anchorIndex, S.current)];
+  S.selected = new Set(list.slice(a, b + 1).map((ph) => ph.pid));
+  renderGrid(true);
+  persistState();
+}
+
 function move(delta) {
   const list = visiblePhotos();
   if (!list.length) return;
@@ -318,25 +328,13 @@ function init() {
     else if (k.toLowerCase() === "u") { act("clear").catch((err) => alert(err.message)); }
     else if (k === "ArrowRight" || k === "ArrowDown") {
       e.preventDefault();
-      if (e.shiftKey && S.view === "grid") {
-        if (S.anchorIndex == null) S.anchorIndex = S.current;
-        move(1);
-        const list = visiblePhotos();
-        const [a, b] = [Math.min(S.anchorIndex, S.current), Math.max(S.anchorIndex, S.current)];
-        S.selected = new Set(list.slice(a, b + 1).map((ph) => ph.pid));
-        renderGrid(true); persistState();
-      } else move(1);
+      if (e.shiftKey && S.view === "grid") extendSelection(1);
+      else move(1);
     }
     else if (k === "ArrowLeft" || k === "ArrowUp") {
       e.preventDefault();
-      if (e.shiftKey && S.view === "grid") {
-        if (S.anchorIndex == null) S.anchorIndex = S.current;
-        move(-1);
-        const list = visiblePhotos();
-        const [a, b] = [Math.min(S.anchorIndex, S.current), Math.max(S.anchorIndex, S.current)];
-        S.selected = new Set(list.slice(a, b + 1).map((ph) => ph.pid));
-        renderGrid(true); persistState();
-      } else move(-1);
+      if (e.shiftKey && S.view === "grid") extendSelection(-1);
+      else move(-1);
     }
     else if (k.toLowerCase() === "g") setView("grid");
     else if (k === " " && S.view === "grid") {

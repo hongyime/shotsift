@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from pathlib import Path
 
 _UNSAFE = re.compile(r"[^A-Za-z0-9._-]")
 MAX_NAME = 120
@@ -20,6 +21,22 @@ def display_name(raw: str) -> str:
     if not name or set(name) == {"."}:
         return "file"
     return name
+
+
+def unique_path(dest: Path, taken: set[Path] | None = None) -> Path:
+    """First free variant of dest (`name-2.ext`, …), optionally reserving in `taken`."""
+    if (taken is None or dest not in taken) and not dest.exists():
+        if taken is not None:
+            taken.add(dest)
+        return dest
+    n = 2
+    while True:
+        cand = dest.with_name(f"{dest.stem}-{n}{dest.suffix}")
+        if (taken is None or cand not in taken) and not cand.exists():
+            if taken is not None:
+                taken.add(cand)
+            return cand
+        n += 1
 
 
 def safe_filename(raw: str) -> str:

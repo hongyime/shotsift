@@ -324,6 +324,37 @@ class SessionStore:
         ).fetchone()
         return int(row["b"])
 
+    def _record_action(
+        self,
+        session_id: int,
+        batch: int,
+        pid: str,
+        action: str,
+        value: int | None,
+        prev_rating: int | None,
+        prev_rejected: int,
+        new_rating: int | None,
+        new_rejected: int | None,
+    ) -> dict[str, Any] | None:
+        """One undo-log row + photo update inside the caller's batch lock/commit (T53 merge)."""
+        self._conn.execute(
+            "INSERT INTO actions (session_id,batch,pid,action,value,"
+            "prev_rating,prev_rejected,created_at)"
+            " VALUES (?,?,?,?,?,?,?,?)",
+            (session_id, batch, pid, action, value, prev_rating, prev_rejected, _now()),
+        )
+        if new_rejected is None:
+            self._conn.execute(
+                "UPDATE photos SET rating=? WHERE session_id=? AND pid=?",
+                (new_rating, session_id, pid),
+            )
+        else:
+            self._conn.execute(
+                "UPDATE photos SET rating=?, rejected=? WHERE session_id=? AND pid=?",
+                (new_rating, new_rejected, session_id, pid),
+            )
+        return self.get_photo(session_id, pid)
+
     def apply_action(
         self, session_id: int, pids: list[str], action: str, value: int | None = None
     ) -> list[dict[str, Any]]:
@@ -353,17 +384,17 @@ class SessionStore:
                         new_rating, new_rejected = prev_rating, 1
                     else:  # clear
                         new_rating, new_rejected = None, 0
-                    self._conn.execute(
-                        "INSERT INTO actions (session_id,batch,pid,action,value,"
-                        "prev_rating,prev_rejected,created_at)"
-                        " VALUES (?,?,?,?,?,?,?,?)",
-                        (session_id, batch, pid, action, value, prev_rating, prev_rejected, _now()),
+                    photo = self._record_action(
+                        session_id,
+                        batch,
+                        pid,
+                        action,
+                        value,
+                        prev_rating,
+                        prev_rejected,
+                        new_rating,
+                        new_rejected,
                     )
-                    self._conn.execute(
-                        "UPDATE photos SET rating=?, rejected=? WHERE session_id=? AND pid=?",
-                        (new_rating, new_rejected, session_id, pid),
-                    )
-                    photo = self.get_photo(session_id, pid)
                     if photo:
                         out.append(photo)
                 self._conn.execute("UPDATE sessions SET updated_at=? WHERE id=?", (_now(), session_id))
@@ -427,25 +458,17 @@ class SessionStore:
                     if row is None:
                         continue
                     stars = max(1, min(5, int(suggested.get(pid, 3) or 3)))
-                    self._conn.execute(
-                        "INSERT INTO actions (session_id,batch,pid,action,value,"
-                        "prev_rating,prev_rejected,created_at)"
-                        " VALUES (?,?,?,?,?,?,?,?)",
-                        (
-                            session_id,
-                            batch,
-                            pid,
-                            "accept-ai",
-                            stars,
-                            row["rating"],
-                            int(row["rejected"]),
-                            _now(),
-                        ),
+                    photo = self._record_action(
+                        session_id,
+                        batch,
+                        pid,
+                        "accept-ai",
+                        stars,
+                        row["rating"],
+                        int(row["rejected"]),
+                        stars,
+                        None,
                     )
-                    self._conn.execute(
-                        "UPDATE photos SET rating=? WHERE session_id=? AND pid=?", (stars, session_id, pid)
-                    )
-                    photo = self.get_photo(session_id, pid)
                     if photo:
                         out.append(photo)
                 self._conn.commit()

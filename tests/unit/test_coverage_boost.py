@@ -66,6 +66,19 @@ def test_paths_env_and_linux_defaults(monkeypatch, tmp_path: Path):
     assert cache_dir() == tmp_path / "xdg" / "shotsift"
 
 
+def test_unique_path_shared_helper(tmp_path: Path):
+    from shotsift.library.filenames import unique_path
+
+    dest = tmp_path / "IMG_0001.JPG"
+    assert unique_path(dest) == dest
+    dest.write_bytes(b"x")
+    assert unique_path(dest).name == "IMG_0001-2.JPG"
+    taken: set[Path] = set()
+    first = unique_path(tmp_path / "new.jpg", taken)
+    assert first in taken
+    assert unique_path(tmp_path / "new.jpg", taken).name == "new-2.jpg"
+
+
 def test_filenames_and_xmp():
     from shotsift.export.xmp import label_for, render_xmp
     from shotsift.library.filenames import display_name, safe_filename

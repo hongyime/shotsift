@@ -11,7 +11,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from ..library.filenames import display_name, safe_filename
+from ..library.filenames import display_name, safe_filename, unique_path
 from .docs import export_docs_text
 from .resolve_support import is_supported
 from .tiff import TiffError, make_tiff, tiff_estimate_bytes
@@ -93,19 +93,6 @@ def estimate_export(
         "tiff_estimated_bytes": sum(tiff_estimate_bytes(s) for s in plan["tiff_sources"]),
         "failures": plan["failures"],
     }
-
-
-def _unique(dest: Path, taken: set[Path]) -> Path:
-    if dest not in taken and not dest.exists():
-        taken.add(dest)
-        return dest
-    n = 2
-    while True:
-        cand = dest.with_name(f"{dest.stem}-{n}{dest.suffix}")
-        if cand not in taken and not cand.exists():
-            taken.add(cand)
-            return cand
-        n += 1
 
 
 def _copy_verified(src: Path, dest: Path) -> bool:
@@ -229,7 +216,7 @@ def run_export(
             if dest is not None:
                 resumed += 1
             else:
-                dest = _unique(event_dir / folder / display_name(src.name), taken)
+                dest = unique_path(event_dir / folder / display_name(src.name), taken)
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 created = dest
                 ok = _copy_verified(src, dest) if src.exists() else False
@@ -258,7 +245,7 @@ def run_export(
                 tkey = f"tiff|{src}"
                 tiff_dest = _resumed_dest(tkey, src, folder, tiff=True)
                 if tiff_dest is None:
-                    tiff_dest = _unique(tiff_root / folder / (dest.stem + ".tiff"), taken)
+                    tiff_dest = unique_path(tiff_root / folder / (dest.stem + ".tiff"), taken)
                     try:
                         make_tiff(src, tiff_dest)
                         state.record(tkey, str(tiff_dest.relative_to(event_dir)), tiff_dest.stat().st_size)

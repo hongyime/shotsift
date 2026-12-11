@@ -108,17 +108,21 @@ def _apply_orientation(img, orientation: int | None):
         return img
 
 
+def _size_and_orient(img, max_px: int, orientation: int | None = None):
+    if img.mode != "RGB":
+        img = img.convert("RGB")
+    if max(img.size) > max_px:
+        img.thumbnail((max_px, max_px))
+    return _apply_orientation(img, orientation)
+
+
 def _decode_jpeg_bytes(data: bytes, max_px: int, orientation: int | None = None):
     from PIL import Image
 
     img = Image.open(io.BytesIO(data))
     img.draft("RGB", (max_px, max_px))
     img.load()
-    if img.mode != "RGB":
-        img = img.convert("RGB")
-    if max(img.size) > max_px:
-        img.thumbnail((max_px, max_px))
-    return _apply_orientation(img, orientation)
+    return _size_and_orient(img, max_px, orientation)
 
 
 def preview_image(path: str | Path, max_px: int = 2048, orientation: int | None = None):
@@ -135,11 +139,7 @@ def preview_image(path: str | Path, max_px: int = 2048, orientation: int | None 
             img = Image.open(p)
             img.draft("RGB", (max_px, max_px))
             img.load()
-            if img.mode != "RGB":
-                img = img.convert("RGB")
-            if max(img.size) > max_px:
-                img.thumbnail((max_px, max_px))
-            return _apply_orientation(img, orientation)
+            return _size_and_orient(img, max_px, orientation)
         except Exception as exc:  # noqa: BLE001
             logger.debug("preview decode failed for %s: %s", p, exc)
             return None
