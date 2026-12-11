@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import secrets
 import shutil
 from pathlib import Path
 
@@ -17,7 +18,7 @@ def cache_key(path: str | Path, max_px: int, orientation: int | None = None) -> 
     orient = orientation if orientation is not None else "auto"
     try:
         st = p.stat()
-        stamp = f"{p}|{st.st_size}|{int(st.st_mtime)}|{max_px}|{orient}"
+        stamp = f"{p}|{st.st_size}|{int(st.st_mtime_ns)}|{max_px}|{orient}"
     except OSError:
         stamp = f"{p}|missing|{max_px}|{orient}"
     return hashlib.sha256(stamp.encode("utf-8", "surrogatepass")).hexdigest()
@@ -40,7 +41,9 @@ class DerivativeCache:
         if data is None:
             return None
         dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_bytes(data)
+        tmp = dest.with_name(f"{dest.name}.{secrets.token_hex(4)}.tmp")  # atomic publish (V37)
+        tmp.write_bytes(data)
+        tmp.replace(dest)
         return dest
 
     def stats(self) -> dict:

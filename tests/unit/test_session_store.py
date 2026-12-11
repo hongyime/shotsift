@@ -89,6 +89,63 @@ def test_cache_invalidates_on_change(tmp_path: Path):
     assert second.read_bytes() != first.read_bytes()
 
 
+def test_v37_cache_key_uses_mtime_ns(tmp_path: Path):
+    # Audit A14: same-size replacement within one second kept the stale thumb.
+    import os
+
+    jpg = make_jpeg(tmp_path / "a.jpg", color=(255, 0, 0))
+    cache = DerivativeCache(tmp_path / "cache")
+    first = cache.get(jpg, 400)
+    assert first is not None and first.exists()
+    st = jpg.stat()
+    make_jpeg(jpg, color=(0, 0, 255))  # same size, different pixels
+    same_second_ns = int(st.st_mtime) * 1_000_000_000 + 123_456_789
+    os.utime(jpg, ns=(same_second_ns, same_second_ns))
+    assert jpg.stat().st_size == st.st_size and int(jpg.stat().st_mtime) == int(st.st_mtime)
+    second = cache.get(jpg, 400)
+    assert second is not None and second != first
+    assert second.read_bytes() != first.read_bytes()
+
+
+def test_v37_concurrent_gets_never_observe_partial(tmp_path: Path, monkeypatch):
+    import threading
+
+    import shotsift.library.cache as cache_mod
+
+    jpg = make_jpeg(tmp_path / "a.jpg", texture=True)
+    payload = b"x" * 2_000_000
+
+    def slow_preview(source, max_px=2048, orientation=None):
+        threading.Event().wait(0.05)
+        return payload
+
+    monkeypatch.setattr(cache_mod, "preview_jpeg_bytes", slow_preview)
+    cache = DerivativeCache(tmp_path / "cache")
+    dest = cache._path(jpg, 400, "thumbs")
+    stop = threading.Event()
+    torn: list[bytes] = []
+
+    def reader():
+        while not stop.is_set():
+            if dest.exists():
+                data = dest.read_bytes()
+                if data != payload:
+                    torn.append(data)
+
+    rt = threading.Thread(target=reader, daemon=True)
+    rt.start()
+    threads = [threading.Thread(target=cache.get, args=(jpg, 400)) for _ in range(4)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(timeout=30)
+    stop.set()
+    rt.join(timeout=5)
+    assert torn == []
+    assert dest.read_bytes() == payload
+    assert list(dest.parent.glob("*.tmp")) == []
+
+
 def test_v26_invalid_rate_preserves_redo_and_photos(tmp_path: Path):
     # Audit B4: an invalid value raised after the redo-clearing DELETE; the
     # pending delete then committed on the next unrelated write.
