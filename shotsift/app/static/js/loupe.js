@@ -22,7 +22,11 @@ export function renderLoupe() {
 
   const strip = document.getElementById("filmstrip");
   strip.replaceChildren();
-  list.forEach((p, i) => {
+  const WINDOW = 30; // V31: filmstrip thumbnails bounded regardless of photo count
+  const lo = Math.max(0, S.current - WINDOW);
+  const hi = Math.min(list.length - 1, S.current + WINDOW);
+  for (let i = lo; i <= hi; i++) {
+    const p = list[i];
     const t = el("img", null, i === S.current ? "current" : "");
     t.alt = p.name + " thumbnail";
     t.src = pidUrl(S.sessionId, p.pid, "thumb");
@@ -33,7 +37,7 @@ export function renderLoupe() {
       renderLoupe();
     });
     strip.appendChild(t);
-  });
+  }
   prefetchNeighbours([S.current - 3, S.current - 2, S.current - 1, S.current + 1, S.current + 2, S.current + 3]);
 }
 

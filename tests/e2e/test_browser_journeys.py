@@ -244,3 +244,22 @@ def test_loupe_prefetch_and_export_estimate(browser_page, server):
     page.click("#exportBtn")
     page.wait_for_selector("#exportModal:not([hidden])")
     page.wait_for_selector("#exportEstimate:text-matches('Estimate:')", timeout=15_000)
+
+
+def test_v31_loupe_filmstrip_is_windowed(browser_page, server):
+    base, card = server
+    page = browser_page
+    big = card.parent.parent / "bigcard"
+    if not big.exists():
+        for i in range(2000):
+            make_jpeg(big / f"IMG_{i:04d}.JPG", size=(64, 48))
+    page.goto(f"{base}/?t={TOKEN}&folder={big}")
+    page.wait_for_selector(".card", timeout=180_000)
+    assert page.locator(".card").count() <= 300
+    page.keyboard.press("l")
+    page.wait_for_selector("#loupeView:not([hidden])")
+    for _ in range(5):
+        page.keyboard.press("ArrowRight")
+    page.wait_for_timeout(300)
+    count = page.locator("#filmstrip img").count()
+    assert 0 < count <= 61  # V31: windowed around current, not one thumb per photo
