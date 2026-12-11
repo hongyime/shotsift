@@ -2,6 +2,27 @@
 import { api, el, S } from "./api.js";
 import { openBrowse } from "./browse.js";
 
+export async function refreshEstimate() {
+  const target = document.getElementById("exportEstimate");
+  if (!target || !S.sessionId) return;
+  try {
+    const qs = new URLSearchParams({
+      session_id: String(S.sessionId),
+      min_rating: document.getElementById("exportMinRating").value,
+      kinds: document.getElementById("exportKinds").value,
+      resolve_mode: document.getElementById("exportResolveMode").value,
+    });
+    const est = await api(`/api/export-estimate?${qs}`);
+    const mb = (n) => `${(n / 1048576).toFixed(1)} MB`;
+    target.textContent =
+      `Estimate: ${est.photos} photo(s) · ${est.files_by_kind.raw || 0} RAW · ` +
+      `${est.files_by_kind.jpeg || 0} JPEG · ${est.tiff_count} TIFF (~${mb(est.tiff_estimated_bytes)}) · ` +
+      `${mb(est.source_bytes)} source`;
+  } catch (e) {
+    target.textContent = `Estimate unavailable: ${e.message}`;
+  }
+}
+
 async function refreshDocs() {
   const kind = document.getElementById("exportKinds").value;
   const data = await api(`/api/export-docs?kind=${encodeURIComponent(kind)}`);
@@ -9,7 +30,10 @@ async function refreshDocs() {
 }
 
 export function initExport(closeModal) {
-  document.getElementById("exportKinds").addEventListener("change", () => refreshDocs().catch(() => {}));
+  document.getElementById("exportKinds").addEventListener("change", () => { refreshDocs().catch(() => {}); refreshEstimate(); });
+  for (const id of ["exportMinRating", "exportResolveMode"]) {
+    document.getElementById(id).addEventListener("change", () => refreshEstimate());
+  }
   document.getElementById("exportDestBrowseBtn").addEventListener("click", () => {
     document.getElementById("exportModal").hidden = true;
     openBrowse((path) => {
@@ -69,4 +93,5 @@ export async function openExportPanel() {
   document.getElementById("exportEvent").value = S.eventName || "";
   document.getElementById("exportModal").hidden = false;
   await refreshDocs().catch(() => {});
+  await refreshEstimate();
 }

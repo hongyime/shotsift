@@ -1,4 +1,5 @@
 """Branch coverage for CLI, paths, vision, tiff (mocked rawpy), filenames, XMP."""
+
 import sys
 from pathlib import Path
 
@@ -151,8 +152,9 @@ def test_pipeline_process_pool(tmp_path: Path):
     for i in range(6):
         make_jpeg(folder / f"IMG_000{i}.JPG", texture=True, color=(i * 30, 100, 150))
     seen = []
-    result = score_photos(discover(folder), workers=2, use_pool=True,
-                          progress=lambda p, d, t: seen.append((p, d, t)))
+    result = score_photos(
+        discover(folder), workers=2, use_pool=True, progress=lambda p, d, t: seen.append((p, d, t))
+    )
     assert result.summary()["scored_count"] == 6
     assert seen and seen[-1] == ("done", 6, 6)
 

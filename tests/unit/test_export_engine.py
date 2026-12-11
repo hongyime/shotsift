@@ -63,11 +63,13 @@ def test_run_export_layout_manifest_and_no_overwrite(tmp_path: Path):
     assert (event / "SHOTSIFT-EXPORT.txt").exists()
     assert result["failures"] == []
 
-    # Second export into same dest: never overwrites existing files (suffixes instead).
+    # Second export into same dest: resumable (V20) — verified files are
+    # skipped, tree identical, nothing overwritten and no "-2" copies of ours.
     before = (event / "5 stars" / "IMG_0001.JPG").read_bytes()
-    run_export(photos, dest, "My Event", min_rating=3, kinds="both", resolve_mode="never")
+    again = run_export(photos, dest, "My Event", min_rating=3, kinds="both", resolve_mode="never")
     assert (event / "5 stars" / "IMG_0001.JPG").read_bytes() == before
-    assert (event / "5 stars" / "IMG_0001-2.JPG").exists()
+    assert not (event / "5 stars" / "IMG_0001-2.JPG").exists()
+    assert again["resumed"] >= 2
 
 
 def test_export_tiff_for_resolve_unsupported(tmp_path: Path, monkeypatch):
@@ -113,3 +115,24 @@ def test_docs_single_source(tmp_path: Path):
     )
     folder_txt = (tmp_path / "out" / "evt" / "SHOTSIFT-EXPORT.txt").read_text(encoding="utf-8")
     assert EXPORT_DOCS_BLOCK in folder_txt
+
+
+def test_export_foreign_file_still_never_overwritten(tmp_path: Path):
+    # V5/V20: a foreign pre-existing file (not in export state) keeps its name;
+    # our copy suffixes instead of overwriting it.
+    src_dir = tmp_path / "card"
+    jpg = make_jpeg(src_dir / "IMG_0001.JPG")
+    dest = tmp_path / "exports"
+    event = dest / "evt"
+    (event / "5 stars").mkdir(parents=True)
+    (event / "5 stars" / "IMG_0001.JPG").write_bytes(b"foreign")
+    run_export(
+        [_photo("IMG_0001.JPG", 5, jpeg=str(jpg))],
+        dest,
+        "evt",
+        min_rating=3,
+        kinds="jpeg",
+        resolve_mode="never",
+    )
+    assert (event / "5 stars" / "IMG_0001.JPG").read_bytes() == b"foreign"
+    assert (event / "5 stars" / "IMG_0001-2.JPG").exists()

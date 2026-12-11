@@ -1,5 +1,5 @@
 // Virtualised grid (SPEC T13, V8): <=~300 cards in DOM regardless of photo count.
-import { el, pidUrl, S, visiblePhotos } from "./api.js";
+import { el, pidUrl, prefetchNeighbours, S, visiblePhotos } from "./api.js";
 
 const CARD_W = 232, CARD_H = 210, GAP = 12, MAX_CARDS = 300;
 let scrollEl, spacer;
@@ -10,8 +10,16 @@ export function starsText(rating) {
 }
 
 function cardFor(photo, index) {
-  const card = el("div", null, "card" + (index === S.current ? " focused" : "") + (photo.rejected ? " rejected" : ""));
+  const card = el(
+    "div",
+    null,
+    "card" +
+      (index === S.current ? " focused" : "") +
+      (photo.rejected ? " rejected" : "") +
+      (S.selected.has(photo.pid) ? " selected" : ""),
+  );
   card.dataset.index = String(index);
+  card.dataset.pid = photo.pid;
   card.style.left = `${(index % cols()) * (CARD_W + GAP)}px`;
   card.style.top = `${Math.floor(index / cols()) * (CARD_H + GAP)}px`;
   card.setAttribute("tabindex", "-1");
@@ -32,7 +40,23 @@ function cardFor(photo, index) {
   const stars = el("div", starsText(photo.rating), "stars");
   card.appendChild(stars);
   card.appendChild(el("div", photo.name, "meta"));
-  card.addEventListener("click", () => { S.current = index; renderGrid(true); });
+  card.addEventListener("click", (ev) => {
+    const list = visiblePhotos();
+    if (ev.shiftKey && S.anchorIndex != null) {
+      const [a, b] = [Math.min(S.anchorIndex, index), Math.max(S.anchorIndex, index)];
+      S.selected = new Set(list.slice(a, b + 1).map((p) => p.pid));
+    } else if (ev.ctrlKey || ev.metaKey) {
+      if (S.selected.has(photo.pid)) S.selected.delete(photo.pid);
+      else S.selected.add(photo.pid);
+      S.anchorIndex = index;
+    } else {
+      S.selected = new Set();
+      S.anchorIndex = index;
+    }
+    S.current = index;
+    window.dispatchEvent(new CustomEvent("shotsift:state"));
+    renderGrid(true);
+  });
   card.addEventListener("dblclick", () => { S.current = index; window.dispatchEvent(new CustomEvent("shotsift:loupe")); });
   return card;
 }
@@ -60,6 +84,14 @@ export function renderGrid(force) {
   spacer.replaceChildren();
   for (let i = startRow * c; i < Math.min(list.length, endRow * c); i++) {
     spacer.appendChild(cardFor(list[i], i));
+  }
+  window.dispatchEvent(new CustomEvent("shotsift:selection"));
+  if (typeof requestIdleCallback === "function") {
+    requestIdleCallback(() => {
+      const near = [];
+      for (let k = S.current - 3; k <= S.current + 6; k++) if (k >= 0 && k < list.length) near.push(k);
+      prefetchNeighbours(near);
+    });
   }
   if (force) { /* re-rendered at current scroll */ }
 }

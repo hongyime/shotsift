@@ -1,4 +1,5 @@
 """API error branches + moves rollback + store filters (coverage honesty)."""
+
 from pathlib import Path
 
 import pytest
@@ -17,8 +18,7 @@ def env(tmp_path: Path):
     folder = tmp_path / "card"
     make_jpeg(folder / "IMG_0001.JPG", texture=True)
     (folder / "BROKEN.JPG").write_bytes(b"not a jpeg")
-    settings = Settings(token=TOKEN, data_dir=tmp_path / "data",
-                        cache_dir=tmp_path / "cache", workers=1)
+    settings = Settings(token=TOKEN, data_dir=tmp_path / "data", cache_dir=tmp_path / "cache", workers=1)
     app = create_app(settings)
     client = TestClient(app, base_url="http://127.0.0.1", headers={"X-Shotsift-Token": TOKEN})
     return client, app, folder
@@ -32,8 +32,12 @@ def test_api_error_branches(env):
     assert client.get("/api/exports/999").status_code == 404
     assert client.post("/api/exports", json={"dest": "/tmp"}).status_code == 400
     assert client.post("/api/exports", json={"session_id": 999, "dest": "/tmp"}).status_code == 404
-    assert client.post("/api/sessions/999/actions",
-                       json={"photo_ids": [], "action": "rate", "value": 3}).status_code == 404
+    assert (
+        client.post(
+            "/api/sessions/999/actions", json={"photo_ids": [], "action": "rate", "value": 3}
+        ).status_code
+        == 404
+    )
     assert client.post("/api/sessions/999/undo", json={}).status_code == 404
     assert client.post("/api/sessions/999/accept-ai", json={}).status_code == 404
     assert client.post("/api/sessions/999/finish", json={}).status_code == 404
@@ -42,12 +46,20 @@ def test_api_error_branches(env):
     sid = client.post("/api/sessions", json={"folder": str(folder)}).json()["id"]
     app.state.scan_threads[sid].join(timeout=60)
     # Bad action value + unknown action.
-    assert client.post(f"/api/sessions/{sid}/actions",
-                       json={"photo_ids": ["x"], "action": "explode"}).status_code == 400
+    assert (
+        client.post(
+            f"/api/sessions/{sid}/actions", json={"photo_ids": ["x"], "action": "explode"}
+        ).status_code
+        == 400
+    )
     photos = client.get(f"/api/sessions/{sid}/photos?limit=100").json()["photos"]
     pid = photos[0]["pid"]
-    assert client.post(f"/api/sessions/{sid}/actions",
-                       json={"photo_ids": [pid], "action": "rate", "value": 9}).status_code == 400
+    assert (
+        client.post(
+            f"/api/sessions/{sid}/actions", json={"photo_ids": [pid], "action": "rate", "value": 9}
+        ).status_code
+        == 400
+    )
     # Missing photo derivative -> 404; broken photo thumb -> 404 no preview (still listed, V3).
     assert client.get(f"/api/sessions/{sid}/photos/nope.jpg/thumb").status_code == 404
     broken = [p for p in photos if p["name"] == "BROKEN"]
@@ -76,11 +88,20 @@ def test_finish_rolls_back_on_mid_move_failure(tmp_path: Path, monkeypatch):
     store = SessionStore(tmp_path / "db.sqlite")
     sid = store.create_session(str(tmp_path))
     photos = [
-        {"pid": "IMG_0001.CR3", "primary_path": str(folder / "IMG_0001.CR3"),
-         "paths": [str(folder / "IMG_0001.CR3"), str(folder / "IMG_0001.JPG")],
-         "rejected": True, "moved": False},
-        {"pid": "IMG_0002.CR3", "primary_path": str(folder / "IMG_0002.CR3"),
-         "paths": [str(folder / "IMG_0002.CR3")], "rejected": True, "moved": False},
+        {
+            "pid": "IMG_0001.CR3",
+            "primary_path": str(folder / "IMG_0001.CR3"),
+            "paths": [str(folder / "IMG_0001.CR3"), str(folder / "IMG_0001.JPG")],
+            "rejected": True,
+            "moved": False,
+        },
+        {
+            "pid": "IMG_0002.CR3",
+            "primary_path": str(folder / "IMG_0002.CR3"),
+            "paths": [str(folder / "IMG_0002.CR3")],
+            "rejected": True,
+            "moved": False,
+        },
     ]
     import shotsift.library.moves as moves_mod
 

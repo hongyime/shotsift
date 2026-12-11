@@ -148,3 +148,99 @@ def test_folder_url_param_opens_session(browser_page, server):
     page.wait_for_selector(".card", timeout=60_000)
     assert page.locator(".card").count() > 0
     assert "folder=" in page.url and "t=" not in page.url.split("folder=")[0].split("?", 1)[-1]
+
+
+def test_range_select_bulk_rate_one_undo(browser_page, server):
+    base, card = server
+    page = browser_page
+    _open_card_via_picker(page, base, card)
+    page.locator(".card").first.click()
+    page.locator(".card").nth(2).click(modifiers=["Shift"])
+    page.wait_for_selector("#selectionCount:text-matches('3 selected')", timeout=10_000)
+    page.keyboard.press("4")
+    page.wait_for_function(
+        """async () => {
+          const tok = sessionStorage.getItem('shotsift-token');
+          const sessions = await (await fetch('/api/sessions', {headers: {'X-Shotsift-Token': tok}})).json();
+          const sid = sessions.sessions[0].id;
+          const photos = (await (await fetch(`/api/sessions/${sid}/photos?limit=100`, {headers: {'X-Shotsift-Token': tok}})).json()).photos;
+          return photos.filter(p => p.rating === 4).length >= 3;
+        }""",
+        timeout=15_000,
+    )
+    page.keyboard.press("Control+z")
+    page.wait_for_function(
+        """async () => {
+          const tok = sessionStorage.getItem('shotsift-token');
+          const sessions = await (await fetch('/api/sessions', {headers: {'X-Shotsift-Token': tok}})).json();
+          const sid = sessions.sessions[0].id;
+          const photos = (await (await fetch(`/api/sessions/${sid}/photos?limit=100`, {headers: {'X-Shotsift-Token': tok}})).json()).photos;
+          return photos.filter(p => p.rating === 4).length === 0;
+        }""",
+        timeout=15_000,
+    )
+
+
+def test_sort_select_orders_grid(browser_page, server):
+    base, card = server
+    page = browser_page
+    page.goto(f"{base}/?t={TOKEN}&folder={card.parent}")
+    page.wait_for_selector(".card", timeout=60_000)
+    page.select_option("#sortSelect", "keeper_asc")
+    page.wait_for_timeout(1200)
+    sorted_pids = page.evaluate(
+        """async () => {
+          const tok = sessionStorage.getItem('shotsift-token');
+          const sessions = await (await fetch('/api/sessions', {headers: {'X-Shotsift-Token': tok}})).json();
+          const sid = sessions.sessions[0].id;
+          const photos = (await (await fetch(`/api/sessions/${sid}/photos?limit=100&sort=keeper_asc`, {headers: {'X-Shotsift-Token': tok}})).json()).photos;
+          return photos.map(p => p.pid);
+        }"""
+    )
+    assert page.locator(".card").first.get_attribute("data-pid") == sorted_pids[0]
+    page.click("#sessionLabel")
+    page.keyboard.press("ArrowRight")
+    page.wait_for_selector(".card.focused", timeout=10_000)
+
+
+def test_resume_restores_position_after_reload(browser_page, server):
+    base, card = server
+    page = browser_page
+    page.goto(f"{base}/?t={TOKEN}&folder={card.parent}")
+    page.wait_for_selector(".card", timeout=60_000)
+    page.click("#sessionLabel")
+    page.keyboard.press("ArrowRight")
+    page.keyboard.press("ArrowRight")
+    expected_pid = page.locator(".card.focused").get_attribute("data-pid")
+    page.wait_for_timeout(1200)
+    page.wait_for_function(
+        """async (pid) => {
+          const tok = sessionStorage.getItem('shotsift-token');
+          const sessions = await (await fetch('/api/sessions', {headers: {'X-Shotsift-Token': tok}})).json();
+          const state = await (await fetch(`/api/sessions/${sessions.sessions[0].id}`, {headers: {'X-Shotsift-Token': tok}})).json();
+          return state.current_pid === pid;
+        }""",
+        arg=expected_pid,
+        timeout=15_000,
+    )
+    page.reload()
+    page.wait_for_selector(".card.focused", timeout=60_000)
+    assert page.locator(".card.focused").get_attribute("data-pid") == expected_pid
+
+
+def test_loupe_prefetch_and_export_estimate(browser_page, server):
+    base, card = server
+    page = browser_page
+    previews = []
+    page.on("request", lambda r: previews.append(r.url) if "/preview" in r.url else None)
+    page.goto(f"{base}/?t={TOKEN}&folder={card.parent}")
+    page.wait_for_selector(".card", timeout=60_000)
+    page.keyboard.press("l")
+    page.wait_for_selector("#loupeView:not([hidden])")
+    page.wait_for_timeout(1500)
+    distinct = {u.split("?")[0] for u in previews}
+    assert len(distinct) >= 3  # current + prefetched neighbours (T33)
+    page.keyboard.press("g")
+    page.click("#exportBtn")
+    page.wait_for_selector("#exportModal:not([hidden])")
+    page.wait_for_selector("#exportEstimate:text-matches('Estimate:')", timeout=15_000)

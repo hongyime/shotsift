@@ -62,11 +62,14 @@ def page_photos(
     limit: int = 100,
     hint: str | None = None,
     min_rating: int | None = None,
+    sort: str = "capture",
 ):
     store = request.app.state.store
     if store.get_session(session_id) is None:
         return JSONResponse({"error": "session not found"}, status_code=404)
-    photos, total = store.page_photos(session_id, max(0, offset), max(1, min(limit, 1000)), hint, min_rating)
+    photos, total = store.page_photos(
+        session_id, max(0, offset), max(1, min(limit, 1000)), hint, min_rating, sort
+    )
     return {"photos": photos, "total": total, "offset": offset, "limit": limit}
 
 
@@ -93,3 +96,21 @@ def thumb(request: Request, session_id: int, pid: str):
 @router.get("/api/sessions/{session_id}/photos/{pid:path}/preview")
 def preview(request: Request, session_id: int, pid: str):
     return _derivative(request, session_id, pid, PREVIEW_PX)
+
+
+class StateBody(BaseModel):
+    current_pid: str = ""
+    view: str = "grid"
+    selected_pids: list[str] = []
+    sort_mode: str = "capture"
+
+
+@router.post("/api/sessions/{session_id}/state")
+def set_state(request: Request, session_id: int, body: StateBody):
+    store = request.app.state.store
+    if store.get_session(session_id) is None:
+        return JSONResponse({"error": "session not found"}, status_code=404)
+    if body.view not in ("grid", "loupe", "compare"):
+        return JSONResponse({"error": "view must be grid|loupe|compare"}, status_code=400)
+    payload = store.set_state(session_id, body.current_pid, body.view, body.selected_pids, body.sort_mode)
+    return payload or {}

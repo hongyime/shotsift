@@ -9,8 +9,30 @@ import { initExport, openExportPanel } from "./export.js";
 
 const $ = (id) => document.getElementById(id);
 
+let _persistTimer = null;
+function persistState() {
+  if (!S.sessionId) return;
+  clearTimeout(_persistTimer);
+  const photo = currentPhoto();
+  const payload = {
+    current_pid: photo ? photo.pid : "",
+    view: S.view,
+    selected_pids: [...S.selected],
+    sort_mode: S.sortMode,
+  };
+  _persistTimer = setTimeout(async () => {
+    try {
+      await api(`/api/sessions/${S.sessionId}/state`, {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+    } catch { /* resume is best-effort */ }
+  }, 250);
+}
+
 function setView(view) {
   S.view = view;
+  persistState();
   $("gridScroll").hidden = view !== "grid";
   $("loupeView").hidden = view !== "loupe";
   $("compareView").hidden = view !== "compare";
@@ -28,6 +50,7 @@ function refreshCounts() {
   const rated = S.photos.filter((p) => p.rating).length;
   const rejected = S.photos.filter((p) => p.rejected).length;
   $("counts").textContent = `${S.photos.length} photos · ${rated} rated · ${rejected} rejected`;
+  $("selectionCount").textContent = S.selected.size ? `${S.selected.size} selected` : "";
 }
 
 function applyReturned(photos) {
@@ -44,10 +67,12 @@ function applyReturned(photos) {
 async function act(action, value) {
   const person = S.view === "compare" ? burstPhotos()[S.compareIndex] : currentPhoto();
   if (!person || !S.sessionId) return;
+  const targets = S.view !== "compare" && S.selected.size > 0 ? [...S.selected] : [person.pid];
   const data = await api(`/api/sessions/${S.sessionId}/actions`, {
     method: "POST",
-    body: JSON.stringify({ photo_ids: [person.pid], action, value }),
+    body: JSON.stringify({ photo_ids: targets, action, value }),
   });
+  persistState();
   applyReturned(data.photos);
   if ($("autoAdvance").checked && S.view === "loupe") {
     const list = visiblePhotos();
@@ -59,6 +84,40 @@ async function undo() {
   if (!S.sessionId) return;
   const data = await api(`/api/sessions/${S.sessionId}/undo`, { method: "POST", body: "{}" });
   applyReturned(data.photos);
+  refreshHistory();
+}
+
+async function redo() {
+  if (!S.sessionId) return;
+  const data = await api(`/api/sessions/${S.sessionId}/redo`, { method: "POST", body: "{}" });
+  applyReturned(data.photos);
+  refreshHistory();
+}
+
+async function refreshHistory() {
+  const list = $("historyList");
+  if (!list || !S.sessionId) return;
+  try {
+    const data = await api(`/api/sessions/${S.sessionId}/actions/history`);
+    list.replaceChildren();
+    for (const b of data.batches) {
+      const li = el("li", `${b.action} ×${b.count} · ${b.created_at}${b.undone ? " (undone)" : ""}`);
+      list.appendChild(li);
+    }
+    if (!data.batches.length) list.appendChild(el("li", "no actions yet"));
+  } catch { /* panel only */ }
+}
+
+async function refreshCacheStats() {
+  const target = $("cacheStats");
+  if (!target) return;
+  try {
+    const stats = await api("/api/cache/stats");
+    const mb = (n) => `${(n / 1048576).toFixed(1)} MB`;
+    target.textContent =
+      `cache: thumbs ${stats.thumbs.files} files (${mb(stats.thumbs.bytes)}) · ` +
+      `previews ${stats.previews.files} files (${mb(stats.previews.bytes)})`;
+  } catch { target.textContent = "cache: unavailable"; }
 }
 
 function move(delta) {
@@ -71,15 +130,25 @@ function move(delta) {
     return;
   }
   S.current = Math.max(0, Math.min(list.length - 1, S.current + delta));
+  persistState();
   if (S.view === "grid") scrollToCurrent();
   if (S.view === "loupe") renderLoupe();
 }
 
 async function loadPhotos() {
+  let resumeState = null;
+  if (S.resumedFor !== S.sessionId) {
+    try {
+      resumeState = await api(`/api/sessions/${S.sessionId}`);
+      if (resumeState.sort_mode) S.sortMode = resumeState.sort_mode;
+      const sel = document.getElementById("sortSelect");
+      if (sel) sel.value = S.sortMode;
+    } catch { /* fresh session */ }
+  }
   const all = [];
   let offset = 0;
   for (;;) {
-    const page = await api(`/api/sessions/${S.sessionId}/photos?offset=${offset}&limit=500`);
+    const page = await api(`/api/sessions/${S.sessionId}/photos?offset=${offset}&limit=500&sort=${encodeURIComponent(S.sortMode)}`);
     all.push(...page.photos);
     offset += page.photos.length;
     if (offset >= page.total || page.photos.length === 0) break;
@@ -87,7 +156,24 @@ async function loadPhotos() {
   S.photos = all;
   S.current = 0;
   refreshCounts();
-  setView("grid");
+  let resumeView = "grid";
+  if (S.resumedFor !== S.sessionId) {
+    S.resumedFor = S.sessionId;
+    try {
+      const state = resumeState || (await api(`/api/sessions/${S.sessionId}`));
+      if (state.current_pid) {
+        const idx = all.findIndex((ph) => ph.pid === state.current_pid);
+        if (idx >= 0) S.current = idx;
+      }
+      if (["grid", "loupe", "compare"].includes(state.view)) resumeView = state.view;
+      if (Array.isArray(state.selected_pids)) {
+        const existing = new Set(all.map((ph) => ph.pid));
+        S.selected = new Set(state.selected_pids.filter((pid) => existing.has(pid)));
+      }
+      refreshCounts();
+    } catch { /* fresh session: defaults fine */ }
+  }
+  setView(resumeView);
 }
 
 async function pollSession(sessionId) {
@@ -156,6 +242,35 @@ function init() {
   $("helpBtn").addEventListener("click", () => { $("cheatSheet").hidden = false; });
   $("cheatCloseBtn").addEventListener("click", () => { $("cheatSheet").hidden = true; });
   window.addEventListener("shotsift:loupe", () => setView("loupe"));
+  window.addEventListener("shotsift:state", persistState);
+  window.addEventListener("shotsift:selection", refreshCounts);
+  $("sortSelect").addEventListener("change", async (e) => {
+    S.sortMode = e.target.value;
+    if (!S.photos.length) return; // e.g. browser form-restore before first load; loadPhotos uses sortMode
+    const keepPid = currentPhoto()?.pid;
+    await loadPhotos();
+    if (keepPid) {
+      const idx = visiblePhotos().findIndex((ph) => ph.pid === keepPid);
+      if (idx >= 0) { S.current = idx; persistState(); }
+    }
+    if (S.view === "grid") renderGrid(true);
+    else if (S.view === "loupe") renderLoupe();
+    else renderCompare();
+  });
+  $("historyBtn").addEventListener("click", async () => {
+    $("historyPanel").hidden = !$("historyPanel").hidden;
+    await refreshHistory();
+  });
+  $("historyCloseBtn").addEventListener("click", () => { $("historyPanel").hidden = true; });
+  $("historyUndoBtn").addEventListener("click", () => undo().catch((err) => alert(err.message)));
+  $("historyRedoBtn").addEventListener("click", () => redo().catch((err) => alert(err.message)));
+  $("cacheClearBtn").addEventListener("click", async () => {
+    if (!window.confirm("Delete all cached thumbnails/previews? Originals and ratings are untouched.")) return;
+    try {
+      await api("/api/cache/clear", { method: "POST", body: JSON.stringify({ kind: "all" }) });
+      await refreshCacheStats();
+    } catch (err) { alert(err.message); }
+  });
   $("hintFilter").addEventListener("change", (e) => {
     S.filterHint = e.target.value; S.current = 0; renderGrid(true);
   });
@@ -190,15 +305,46 @@ function init() {
       $("cheatSheet").hidden = true;
       return;
     }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && e.shiftKey) { e.preventDefault(); redo().catch(alert); return; }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); undo().catch(alert); return; }
     if (!S.sessionId) return;
     const k = e.key;
     if (k >= "1" && k <= "5") { act("rate", Number(k)).catch((err) => alert(err.message)); }
     else if (k === "0" || k.toLowerCase() === "x") { if (k !== "X" || !e.shiftKey) act("reject").catch((err) => alert(err.message)); }
     else if (k.toLowerCase() === "u") { act("clear").catch((err) => alert(err.message)); }
-    else if (k === "ArrowRight" || k === "ArrowDown") { e.preventDefault(); move(1); }
-    else if (k === "ArrowLeft" || k === "ArrowUp") { e.preventDefault(); move(-1); }
+    else if (k === "ArrowRight" || k === "ArrowDown") {
+      e.preventDefault();
+      if (e.shiftKey && S.view === "grid") {
+        if (S.anchorIndex == null) S.anchorIndex = S.current;
+        move(1);
+        const list = visiblePhotos();
+        const [a, b] = [Math.min(S.anchorIndex, S.current), Math.max(S.anchorIndex, S.current)];
+        S.selected = new Set(list.slice(a, b + 1).map((ph) => ph.pid));
+        renderGrid(true); persistState();
+      } else move(1);
+    }
+    else if (k === "ArrowLeft" || k === "ArrowUp") {
+      e.preventDefault();
+      if (e.shiftKey && S.view === "grid") {
+        if (S.anchorIndex == null) S.anchorIndex = S.current;
+        move(-1);
+        const list = visiblePhotos();
+        const [a, b] = [Math.min(S.anchorIndex, S.current), Math.max(S.anchorIndex, S.current)];
+        S.selected = new Set(list.slice(a, b + 1).map((ph) => ph.pid));
+        renderGrid(true); persistState();
+      } else move(-1);
+    }
     else if (k.toLowerCase() === "g") setView("grid");
+    else if (k === " " && S.view === "grid") {
+      e.preventDefault();
+      const photo = currentPhoto();
+      if (photo) {
+        if (S.selected.has(photo.pid)) S.selected.delete(photo.pid);
+        else S.selected.add(photo.pid);
+        if (S.anchorIndex == null) S.anchorIndex = S.current;
+        renderGrid(true); persistState();
+      }
+    }
     else if (k.toLowerCase() === "l" || k === " ") { e.preventDefault(); setView("loupe"); }
     else if (k.toLowerCase() === "c") setView("compare");
     else if (k.toLowerCase() === "z") toggleZoom();
@@ -207,6 +353,7 @@ function init() {
   });
 
   refreshRecent();
+  refreshCacheStats();
   const folderParam = new URLSearchParams(location.search).get("folder");
   if (folderParam) startSession(folderParam).catch((e) => alert(e.message));
 }

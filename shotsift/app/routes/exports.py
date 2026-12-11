@@ -8,7 +8,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from ...export.copy import run_export
+from ...export.copy import estimate_export, run_export
 from ...export.docs import EXPORT_DOCS_BLOCK, export_docs_text
 
 router = APIRouter()
@@ -94,6 +94,19 @@ def get_export(request: Request, export_id: int):
     if job is None:
         return JSONResponse({"error": "export not found"}, status_code=404)
     return job
+
+
+@router.get("/api/export-estimate")
+def export_estimate(
+    request: Request, session_id: int, min_rating: int = 3, kinds: str = "both", resolve_mode: str = "auto"
+):
+    store = request.app.state.store
+    if store.get_session(session_id) is None:
+        return JSONResponse({"error": "session not found"}, status_code=404)
+    try:
+        return estimate_export(store.all_photos(session_id), min_rating, kinds, resolve_mode)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
 
 
 @router.get("/api/export-docs")

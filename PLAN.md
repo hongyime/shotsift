@@ -210,5 +210,9 @@ Final local run: `pytest` 101 passed (93 % coverage) · `-m e2e` 5 passed ·
 | T21/T22 CI | Windows job failed 3x on test-only POSIX assumptions (Path.home, chmod, cp1252 reads) → fixed each from junit artifacts → CI green on ubuntu+windows+e2e (`40e4a97`); fresh-clone `setup.sh` verified on L390 |
 | T24 acceptance | `scripts/acceptance.py` → `reports/acceptance-2026-12-09-linux.md` (builder-run; independent evaluator run still pending per protocol) |
 
+| T25–T33 improvements (2026-12-11) | Score cache + spawn pool, resume races found by e2e (debounced persist capture-at-schedule; sort_mode persisted; form-restore guard) | Built + tested: 53 unit/integration + 6 e2e (range-select bulk + one-batch undo, sort, resume-after-reload, prefetch, export estimate); resume/export-resume/estimate tests green |
+| VG4 weekly-raw dispatch | `gh workflow run` → HTTP 403 API rate limit (shared quota) at attempt time | Retry pending quota reset; scheduled Mondays unaffected |
+| VG5 visual QA | Screenshots regenerated via `scripts/screenshots.py` (5 PNGs committed); by-eye tool unavailable twice | Geometry audit clean at 1400×900; by-eye PASS still pending |
+
 Suites: `pytest` 52+ passed (coverage ≥85% gate on `shotsift/`) · `-m e2e` 2 passed ·
 `-m perf` 1 passed · `-m raw` 1 passed (1 named LibRaw gap) · `ruff` clean.

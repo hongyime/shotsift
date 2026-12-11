@@ -32,15 +32,18 @@ def _make_24mp(path: Path, seed: int) -> None:
     rng = np.random.default_rng(seed)
     w, h = 750, 500  # 1/8 scale, upscaled 8x like a finished render
     yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
-    img = np.stack([
-        90 + 120 * (yy / h) + rng.normal(0, 6, (h, w)),
-        110 + 80 * np.sin(xx / 90.0 + seed) + rng.normal(0, 6, (h, w)),
-        140 - 90 * (xx / w) + rng.normal(0, 6, (h, w)),
-    ], axis=2)
+    img = np.stack(
+        [
+            90 + 120 * (yy / h) + rng.normal(0, 6, (h, w)),
+            110 + 80 * np.sin(xx / 90.0 + seed) + rng.normal(0, 6, (h, w)),
+            140 - 90 * (xx / w) + rng.normal(0, 6, (h, w)),
+        ],
+        axis=2,
+    )
     for _ in range(60):  # shapes/texture blobs
         cy, cx = rng.integers(0, h), rng.integers(0, w)
         r = int(rng.integers(4, 40))
-        img[max(0, cy - r):cy + r, max(0, cx - r):cx + r] += rng.normal(30, 18)
+        img[max(0, cy - r) : cy + r, max(0, cx - r) : cx + r] += rng.normal(30, 18)
     img = np.clip(img, 0, 255).astype(np.uint8)
     path.parent.mkdir(parents=True, exist_ok=True)
     Image.fromarray(img).resize((6000, 4000), Image.LANCZOS).save(path, "JPEG", quality=88)

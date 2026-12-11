@@ -1,5 +1,5 @@
 // Loupe view (SPEC T14): big preview + filmstrip, Z zoom, auto-advance.
-import { el, pidUrl, S, visiblePhotos } from "./api.js";
+import { el, pidUrl, prefetchNeighbours, S, visiblePhotos } from "./api.js";
 import { starsText } from "./grid.js";
 
 export function renderLoupe() {
@@ -27,9 +27,14 @@ export function renderLoupe() {
     t.alt = p.name + " thumbnail";
     t.src = pidUrl(S.sessionId, p.pid, "thumb");
     t.onerror = () => t.remove();
-    t.addEventListener("click", () => { S.current = i; renderLoupe(); });
+    t.addEventListener("click", () => {
+      S.current = i;
+      window.dispatchEvent(new CustomEvent("shotsift:state"));
+      renderLoupe();
+    });
     strip.appendChild(t);
   });
+  prefetchNeighbours([S.current - 3, S.current - 2, S.current - 1, S.current + 1, S.current + 2, S.current + 3]);
 }
 
 export function toggleZoom() {

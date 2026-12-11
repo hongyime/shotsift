@@ -1,19 +1,23 @@
-"""Export selection + copy engine (SPEC T18/T19, C4, V5, V10)."""
+"""Export selection + copy engine (SPEC T18/T19/T29/T30, C4/C7, V5, V10, V19, V20)."""
 
 from __future__ import annotations
 
+import contextlib
 import csv
 import io
+import json
 import shutil
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from ..library.filenames import display_name
+from ..library.filenames import display_name, safe_filename
 from .docs import export_docs_text
 from .resolve_support import is_supported
-from .tiff import TiffError, make_tiff
+from .tiff import TiffError, make_tiff, tiff_estimate_bytes
 from .xmp import render_xmp
+
+STATE_NAME = "SHOTSIFT-EXPORT-STATE.json"
 
 
 def rating_folder(photo: dict[str, Any]) -> str:
@@ -28,6 +32,67 @@ def select_photos(photos: list[dict[str, Any]], min_rating: int = 3) -> list[dic
         (p for p in photos if not p.get("rejected") and (p.get("rating") or 0) >= min_rating),
         key=lambda p: (-(p.get("rating") or 0), p.get("pid", "")),
     )
+
+
+def _validate(kinds: str, resolve_mode: str) -> None:
+    if kinds not in ("raw", "jpeg", "both"):
+        raise ValueError("kinds must be raw|jpeg|both")
+    if resolve_mode not in ("auto", "always", "never"):
+        raise ValueError("resolve_mode must be auto|always|never")
+
+
+def plan_export(
+    photos: list[dict[str, Any]], min_rating: int = 3, kinds: str = "both", resolve_mode: str = "auto"
+) -> dict[str, Any]:
+    """Shared selection/plan for estimate (T29) and execution (T18/T30) — one source of truth (V19)."""
+    _validate(kinds, resolve_mode)
+    chosen = select_photos(photos, min_rating)
+    work: list[tuple[dict[str, Any], str, str]] = []
+    failures: list[dict[str, str]] = []
+    for photo in chosen:
+        if kinds in ("raw", "both") and photo.get("raw_path"):
+            work.append((photo, photo["raw_path"], "raw"))
+        if kinds in ("jpeg", "both"):
+            jpeg = photo.get("jpeg_path") or photo.get("other_path")
+            if jpeg:
+                work.append((photo, jpeg, "jpeg"))
+        if kinds == "raw" and not photo.get("raw_path"):
+            failures.append({"file": photo.get("pid", ""), "error": "no RAW file for this photo"})
+        if kinds == "jpeg" and not (photo.get("jpeg_path") or photo.get("other_path")):
+            failures.append({"file": photo.get("pid", ""), "error": "no JPEG file for this photo"})
+    tiff_sources: list[str] = []
+    for photo, src_str, kind_label in work:
+        if kind_label != "raw":
+            continue
+        if resolve_mode == "always" or resolve_mode == "auto" and not _raw_supported(photo, src_str):
+            tiff_sources.append(src_str)
+    return {"chosen": chosen, "work": work, "failures": failures, "tiff_sources": tiff_sources}
+
+
+def _raw_supported(photo: dict[str, Any], src_str: str) -> bool:
+    return is_supported(photo.get("make", ""), photo.get("model", ""), Path(src_str).suffix)
+
+
+def estimate_export(
+    photos: list[dict[str, Any]], min_rating: int = 3, kinds: str = "both", resolve_mode: str = "auto"
+) -> dict[str, Any]:
+    """Preflight estimate (C7/V19): same plan as run_export, no files written."""
+    plan = plan_export(photos, min_rating, kinds, resolve_mode)
+    files_by_kind = {"raw": 0, "jpeg": 0, "tiff": 0}
+    source_bytes = 0
+    for _photo, src_str, kind_label in plan["work"]:
+        files_by_kind[kind_label] = files_by_kind.get(kind_label, 0) + 1
+        with contextlib.suppress(OSError):  # missing source counts as 0 bytes
+            source_bytes += Path(src_str).stat().st_size
+    files_by_kind["tiff"] = len(plan["tiff_sources"])
+    return {
+        "photos": len(plan["chosen"]),
+        "files_by_kind": files_by_kind,
+        "source_bytes": source_bytes,
+        "tiff_count": len(plan["tiff_sources"]),
+        "tiff_estimated_bytes": sum(tiff_estimate_bytes(s) for s in plan["tiff_sources"]),
+        "failures": plan["failures"],
+    }
 
 
 def _unique(dest: Path, taken: set[Path]) -> Path:
@@ -51,6 +116,45 @@ def _copy_verified(src: Path, dest: Path) -> bool:
         return False
 
 
+class _ExportState:
+    """Per-file recorded copies for resumable export (T30/V20)."""
+
+    def __init__(self, event_dir: Path) -> None:
+        self.path = event_dir / STATE_NAME
+        self.files: dict[str, dict[str, Any]] = {}
+        if self.path.exists():
+            try:
+                data = json.loads(self.path.read_text(encoding="utf-8"))
+                if isinstance(data.get("files"), dict):
+                    self.files = data["files"]
+            except (OSError, ValueError):
+                self.files = {}
+
+    def get(self, key: str) -> dict[str, Any] | None:
+        return self.files.get(key)
+
+    def record(self, key: str, dest_rel: str, size: int) -> None:
+        self.files[key] = {"dest": dest_rel, "size": size}
+        tmp = self.path.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps({"version": 1, "files": self.files}, indent=1), encoding="utf-8")
+        tmp.replace(self.path)
+
+
+def _row(
+    photo: dict[str, Any], dest_name: str, kind_label: str, supported: Any, folder: str
+) -> dict[str, Any]:
+    return {
+        "file": dest_name,
+        "kind": kind_label,
+        "rating": photo.get("rating"),
+        "ai_hint": photo.get("ai_hint", ""),
+        "capture_time": photo.get("captured_at") or "",
+        "camera": f"{photo.get('make', '')} {photo.get('model', '')}".strip(),
+        "resolve_supported": supported,
+        "folder": folder,
+    }
+
+
 def run_export(
     photos: list[dict[str, Any]],
     dest_root: str | Path,
@@ -61,59 +165,52 @@ def run_export(
     xmp: bool = False,
     progress: Callable[[int, int, str], None] | None = None,
 ) -> dict[str, Any]:
-    """Copy keepers to <dest>/<event>/<rating>/ per C4. Returns stats + per-file failures (V5)."""
-    if kinds not in ("raw", "jpeg", "both"):
-        raise ValueError("kinds must be raw|jpeg|both")
-    if resolve_mode not in ("auto", "always", "never"):
-        raise ValueError("resolve_mode must be auto|always|never")
-    chosen = select_photos(photos, min_rating)
-    from ..library.filenames import safe_filename
-
+    """Copy keepers to <dest>/<event>/<rating>/ per C4. Resumable via export state (V20)."""
+    plan = plan_export(photos, min_rating, kinds, resolve_mode)
+    chosen = plan["chosen"]
+    work = plan["work"]
+    failures: list[dict[str, str]] = list(plan["failures"])
     event_dir = Path(dest_root) / (safe_filename(event_name) or "event")
     event_dir.mkdir(parents=True, exist_ok=True)
     tiff_root = event_dir / "_resolve_tiff"
     taken: set[Path] = set()
     rows: list[dict[str, Any]] = []
-    failures: list[dict[str, str]] = []
-    # Flatten work list: (photo, source_path, kind_label)
-    work: list[tuple[dict[str, Any], str, str]] = []
-    for photo in chosen:
-        if kinds in ("raw", "both") and photo.get("raw_path"):
-            work.append((photo, photo["raw_path"], "raw"))
-        if kinds in ("jpeg", "both"):
-            jpeg = photo.get("jpeg_path") or photo.get("other_path")
-            if jpeg:
-                work.append((photo, jpeg, "jpeg"))
-        if kinds == "raw" and not photo.get("raw_path"):
-            failures.append({"file": photo.get("pid", ""), "error": "no RAW file for this photo"})
-        if kinds == "jpeg" and not (photo.get("jpeg_path") or photo.get("other_path")):
-            failures.append({"file": photo.get("pid", ""), "error": "no JPEG file for this photo"})
+    state = _ExportState(event_dir)
+    resumed = 0
+
+    def _resumed_dest(key: str, src: Path) -> Path | None:
+        entry = state.get(key)
+        if not entry:
+            return None
+        dest = event_dir / entry["dest"]
+        try:
+            if dest.exists() and dest.stat().st_size == entry["size"] == src.stat().st_size:
+                taken.add(dest)
+                return dest
+        except OSError:
+            return None
+        return None
 
     for i, (photo, src_str, kind_label) in enumerate(work, 1):
         src = Path(src_str)
         folder = rating_folder(photo)
-        supported = True
-        if kind_label == "raw":
-            supported = is_supported(photo.get("make", ""), photo.get("model", ""), src.suffix)
-        dest = _unique(event_dir / folder / display_name(src.name), taken)
+        supported = _raw_supported(photo, src_str) if kind_label == "raw" else True
+        key = f"{kind_label}|{src}"
+        dest = _resumed_dest(key, src)
         try:
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            ok = _copy_verified(src, dest) if src.exists() else False
-            if not ok:
-                failures.append({"file": src.name, "error": "copy failed or size mismatch"})
-                continue
-            rows.append(
-                {
-                    "file": dest.name,
-                    "kind": kind_label,
-                    "rating": photo.get("rating"),
-                    "ai_hint": photo.get("ai_hint", ""),
-                    "capture_time": photo.get("captured_at") or "",
-                    "camera": f"{photo.get('make', '')} {photo.get('model', '')}".strip(),
-                    "resolve_supported": supported if kind_label == "raw" else "",
-                    "folder": folder,
-                }
-            )
+            if dest is not None:
+                resumed += 1
+            else:
+                dest = _unique(event_dir / folder / display_name(src.name), taken)
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                ok = _copy_verified(src, dest) if src.exists() else False
+                if not ok:
+                    failures.append({"file": src.name, "error": "copy failed or size mismatch"})
+                    if progress:
+                        progress(i, len(work), dest.name)
+                    continue
+                state.record(key, str(dest.relative_to(event_dir)), dest.stat().st_size)
+            rows.append(_row(photo, dest.name, kind_label, supported if kind_label == "raw" else "", folder))
             if xmp:
                 sidecar = dest.with_suffix(dest.suffix + ".xmp")
                 sidecar.write_text(
@@ -123,33 +220,32 @@ def run_export(
                     ),
                     encoding="utf-8",
                 )
-            # TIFF fallback (V10)
             if kind_label == "raw" and (
                 resolve_mode == "always" or (resolve_mode == "auto" and not supported)
             ):
-                tiff_dest = _unique(tiff_root / folder / (dest.stem + ".tiff"), taken)
-                try:
-                    make_tiff(src, tiff_dest)
-                    rows.append(
-                        {
-                            "file": tiff_dest.name,
-                            "kind": "tiff",
-                            "rating": photo.get("rating"),
-                            "ai_hint": photo.get("ai_hint", ""),
-                            "capture_time": photo.get("captured_at") or "",
-                            "camera": f"{photo.get('make', '')} {photo.get('model', '')}".strip(),
-                            "resolve_supported": True,
-                            "folder": f"_resolve_tiff/{folder}",
-                        }
-                    )
-                except TiffError as exc:
-                    failures.append({"file": src.name, "error": f"TIFF failed: {exc}"})
+                tkey = f"tiff|{src}"
+                tiff_dest = _resumed_dest(
+                    tkey, src
+                )  # size compare skipped for tiffs: existence recorded below
+                _recorded = state.get(tkey)
+                if tiff_dest is None and _recorded and (event_dir / _recorded["dest"]).exists():
+                    tiff_dest = event_dir / _recorded["dest"]
+                    taken.add(tiff_dest)
+                if tiff_dest is None:
+                    tiff_dest = _unique(tiff_root / folder / (dest.stem + ".tiff"), taken)
+                    try:
+                        make_tiff(src, tiff_dest)
+                        state.record(tkey, str(tiff_dest.relative_to(event_dir)), tiff_dest.stat().st_size)
+                    except TiffError as exc:
+                        failures.append({"file": src.name, "error": f"TIFF failed: {exc}"})
+                        tiff_dest = None
+                if tiff_dest is not None:
+                    rows.append(_row(photo, tiff_dest.name, "tiff", True, f"_resolve_tiff/{folder}"))
         except OSError as exc:
             failures.append({"file": src.name, "error": str(exc)})
         if progress:
             progress(i, len(work), dest.name)
 
-    # manifest.csv (C4)
     buf = io.StringIO()
     writer = csv.DictWriter(
         buf,
@@ -168,7 +264,6 @@ def run_export(
     writer.writeheader()
     writer.writerows(rows)
     (event_dir / "manifest.csv").write_text(buf.getvalue(), encoding="utf-8")
-    # Single-source docs (V9)
     (event_dir / "SHOTSIFT-EXPORT.txt").write_text(export_docs_text(kinds), encoding="utf-8")
     return {
         "event_dir": str(event_dir),
@@ -176,4 +271,5 @@ def run_export(
         "photos": len(chosen),
         "failures": failures,
         "manifest": str(event_dir / "manifest.csv"),
+        "resumed": resumed,
     }

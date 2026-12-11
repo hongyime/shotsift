@@ -96,7 +96,9 @@ def test_dhash_high_bit_roundtrips(tmp_path: Path):
     big = (1 << 63) + 0x12345
     scored = ScoredPhoto(
         photo=Photo(pid="x.jpg", folder=str(tmp_path), jpeg_path=str(tmp_path / "x.jpg"), name="x"),
-        meta=PhotoMeta(source="pillow"), dhash=big)
+        meta=PhotoMeta(source="pillow"),
+        dhash=big,
+    )
     store.upsert_scored(sid, [scored])
     assert store.get_photo(sid, "x.jpg")["dhash"] == big
     store.close()

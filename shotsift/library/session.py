@@ -8,6 +8,12 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+_SORTS = {
+    "capture": "pid ASC",
+    "keeper_asc": "keeper_score ASC, pid ASC",
+    "keeper_desc": "keeper_score DESC, pid ASC",
+}
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sessions (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -68,6 +74,15 @@ class SessionStore:
         self._conn = sqlite3.connect(str(self.db_path), check_same_thread=False)
         self._conn.row_factory = sqlite3.Row
         self._conn.executescript(SCHEMA)
+        cols = {r[1] for r in self._conn.execute("PRAGMA table_info(sessions)").fetchall()}
+        for col, decl in (
+            ("current_pid", "TEXT NOT NULL DEFAULT ''"),
+            ("view", "TEXT NOT NULL DEFAULT 'grid'"),
+            ("selected_pids", "TEXT NOT NULL DEFAULT '[]'"),
+            ("sort_mode", "TEXT NOT NULL DEFAULT 'capture'"),
+        ):
+            if col not in cols:
+                self._conn.execute(f"ALTER TABLE sessions ADD COLUMN {col} {decl}")  # noqa: S608 - constants
         self._conn.commit()
 
     def close(self) -> None:
@@ -93,7 +108,37 @@ class SessionStore:
     def get_session(self, session_id: int) -> dict[str, Any] | None:
         with self._lock:
             row = self._conn.execute("SELECT * FROM sessions WHERE id=?", (session_id,)).fetchone()
-        return dict(row) if row else None
+        if row is None:
+            return None
+        out = dict(row)
+        raw = out.get("selected_pids")
+        if isinstance(raw, str):
+            try:
+                import json as _json
+
+                out["selected_pids"] = _json.loads(raw)
+            except ValueError:
+                out["selected_pids"] = []
+        return out
+
+    def set_state(
+        self,
+        session_id: int,
+        current_pid: str,
+        view: str,
+        selected_pids: list[str],
+        sort_mode: str = "capture",
+    ) -> dict[str, Any] | None:
+        import json as _json
+
+        with self._lock:
+            self._conn.execute(
+                "UPDATE sessions SET current_pid=?, view=?, selected_pids=?, sort_mode=?,"
+                " updated_at=? WHERE id=?",
+                (current_pid, view, _json.dumps(list(selected_pids)), sort_mode, _now(), session_id),
+            )
+            self._conn.commit()
+        return self.get_session(session_id)
 
     def list_sessions(self) -> list[dict[str, Any]]:
         with self._lock:
@@ -188,6 +233,7 @@ class SessionStore:
         limit: int = 100,
         hint: str | None = None,
         min_rating: int | None = None,
+        sort: str = "capture",
     ) -> tuple[list[dict[str, Any]], int]:
         where = "session_id=?"
         params: list[Any] = [session_id]
@@ -205,8 +251,9 @@ class SessionStore:
                     params,
                 ).fetchone()["c"]
             )
+            order = _SORTS.get(sort, _SORTS["capture"])
             rows = self._conn.execute(
-                f"SELECT * FROM photos WHERE {where} ORDER BY pid LIMIT ? OFFSET ?",  # noqa: S608
+                f"SELECT * FROM photos WHERE {where} ORDER BY {order} LIMIT ? OFFSET ?",  # noqa: S608
                 (*params, limit, offset),
             ).fetchall()
         return [self._photo_dict(r) for r in rows], total
@@ -247,6 +294,7 @@ class SessionStore:
             raise ValueError(f"unknown action {action!r}")
         out: list[dict[str, Any]] = []
         with self._lock:
+            self._conn.execute("DELETE FROM actions WHERE session_id=? AND undone=1", (session_id,))
             batch = self._next_batch(session_id)
             for pid in pids:
                 row = self._conn.execute(
@@ -323,6 +371,7 @@ class SessionStore:
         out: list[dict[str, Any]] = []
         # One undo batch: emulate via direct updates + action rows.
         with self._lock:
+            self._conn.execute("DELETE FROM actions WHERE session_id=? AND undone=1", (session_id,))
             batch = self._next_batch(session_id)
             for pid in pids:
                 row = self._conn.execute(
@@ -345,6 +394,66 @@ class SessionStore:
                     out.append(photo)
             self._conn.commit()
         return out
+
+    def history(self, session_id: int) -> list[dict[str, Any]]:
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT batch, MIN(action) AS action, COUNT(*) AS n, MIN(created_at) AS created_at,"
+                " MIN(undone) AS undone FROM actions WHERE session_id=? GROUP BY batch ORDER BY batch DESC",
+                (session_id,),
+            ).fetchall()
+        return [
+            {
+                "batch": int(r["batch"]),
+                "action": r["action"],
+                "count": int(r["n"]),
+                "created_at": r["created_at"],
+                "undone": bool(r["undone"]),
+            }
+            for r in rows
+        ]
+
+    def redo(self, session_id: int) -> list[dict[str, Any]]:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT MIN(batch) b FROM actions WHERE session_id=? AND undone=1"
+                " AND batch > COALESCE((SELECT MAX(batch) FROM actions WHERE session_id=? AND undone=0), 0)",
+                (session_id, session_id),
+            ).fetchone()
+            if row is None or row["b"] is None:
+                return []
+            batch = int(row["b"])
+            rows = self._conn.execute(
+                "SELECT * FROM actions WHERE session_id=? AND batch=? AND undone=1 ORDER BY id",
+                (session_id, batch),
+            ).fetchall()
+            out = []
+            for r in rows:
+                if r["action"] == "rate":
+                    self._conn.execute(
+                        "UPDATE photos SET rating=?, rejected=0 WHERE session_id=? AND pid=?",
+                        (r["value"], session_id, r["pid"]),
+                    )
+                elif r["action"] == "reject":
+                    self._conn.execute(
+                        "UPDATE photos SET rejected=1 WHERE session_id=? AND pid=?", (session_id, r["pid"])
+                    )
+                elif r["action"] == "accept-ai":
+                    self._conn.execute(
+                        "UPDATE photos SET rating=? WHERE session_id=? AND pid=?",
+                        (r["value"], session_id, r["pid"]),
+                    )
+                else:  # clear
+                    self._conn.execute(
+                        "UPDATE photos SET rating=NULL, rejected=0 WHERE session_id=? AND pid=?",
+                        (session_id, r["pid"]),
+                    )
+                self._conn.execute("UPDATE actions SET undone=0 WHERE id=?", (r["id"],))
+                photo = self.get_photo(session_id, r["pid"])
+                if photo:
+                    out.append(photo)
+            self._conn.commit()
+            return out
 
     # -- moves ------------------------------------------------------------
     def set_moved(self, session_id: int, pid: str, moved: bool) -> None:

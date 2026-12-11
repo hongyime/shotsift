@@ -53,5 +53,5 @@ select = ["E", "F", "W", "I", "B", "UP", "S", "SIM"]
 ignore = ["S101", "UP031", "SIM108"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S", "B011"]
+"tests/**" = ["S", "B011", "E501"]  # long inline-JS strings in e2e
 "scripts/**" = ["S"]

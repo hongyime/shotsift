@@ -9,6 +9,10 @@ export const S = {
   compareIndex: 0,
   browseTarget: null, // callback(path)
   eventName: "",
+  selected: new Set(),
+  anchorIndex: null,
+  sortMode: "capture",
+  resumedFor: null,
 };
 if (S.token) sessionStorage.setItem("shotsift-token", S.token);
 {
@@ -45,4 +49,18 @@ export function visiblePhotos() {
 
 export function photoAt(list, idx) {
   return list[Math.max(0, Math.min(idx, list.length - 1))];
+}
+
+export function prefetchPreview(pid) {
+  if (!pid || !S.sessionId) return;
+  const img = new Image();
+  img.src = pidUrl(S.sessionId, pid, "preview");
+}
+
+export function prefetchNeighbours(indices) {
+  for (const idx of indices) {
+    const list = visiblePhotos();
+    const photo = list[idx];
+    if (photo) prefetchPreview(photo.pid);
+  }
 }

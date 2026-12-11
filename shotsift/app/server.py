@@ -17,6 +17,7 @@ from ..core.pipeline import score_photos
 from ..library.cache import DerivativeCache
 from ..library.paths import cache_dir as default_cache_dir
 from ..library.paths import data_dir as default_data_dir
+from ..library.score_cache import ScoreCache
 from ..library.session import SessionStore
 
 _STATIC = Path(__file__).parent / "static"
@@ -42,7 +43,12 @@ def _run_scan(app: FastAPI, session_id: int, folder: str) -> None:
         def progress(phase: str, done: int, total: int) -> None:
             store.set_progress(session_id, "scoring", phase, done, total)
 
-        result = score_photos(photos, workers=settings.workers, progress=progress)
+        result = score_photos(
+            photos,
+            workers=settings.workers,
+            progress=progress,
+            score_cache=getattr(app.state, "score_cache", None),
+        )
         store.upsert_scored(session_id, result.scored)
         store.set_progress(session_id, "done", "done", len(photos), len(photos))
     except Exception as exc:  # noqa: BLE001 - surfaced via session status
@@ -57,6 +63,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.store = SessionStore(settings.data_dir / "shotsift.db")
     app.state.cache = DerivativeCache(settings.cache_dir)
+    app.state.score_cache = ScoreCache(settings.data_dir / "scores.db")
     app.state.exports: dict[int, dict[str, Any]] = {}
     app.state.exports_lock = threading.Lock()
     app.state.next_export_id = 1
@@ -80,9 +87,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.mount("/static", StaticFiles(directory=_STATIC), name="static")
 
-    from .routes import actions, browse, exports, finish, sessions
+    from .routes import actions, browse, cache, exports, finish, sessions
 
-    for module in (browse, sessions, actions, finish, exports):
+    for module in (browse, sessions, actions, finish, exports, cache):
         app.include_router(module.router)
     return app
 

@@ -121,13 +121,37 @@ def score_photos(
     workers: int | None = None,
     progress: Callable[[str, int, int], None] | None = None,
     use_pool: bool = True,
+    score_cache: Any = None,
 ) -> PipelineResult:
-    """Score photos; progress(phase, done, total). Sequential for 1 worker/small sets."""
+    """Score photos; progress(phase, done, total). Sequential for 1 worker/small sets.
+
+    With a score_cache (T25/V15), unchanged files are served from cache with
+    no decode/detect; only misses go through the pool/sequential path.
+    """
     if workers is None:
         workers = max(1, (os.cpu_count() or 2) - 1)
     total = len(photos)
+
+    def _source(photo: Photo) -> str:
+        return photo.jpeg_path or photo.primary_path
+
+    hits: dict[str, dict[str, Any]] = {}
+    misses: list[Photo] = []
+    if score_cache is not None:
+        for photo in photos:
+            payload = score_cache.get(_source(photo))
+            if payload is not None and payload.get("pid") == photo.pid:
+                hits[photo.pid] = payload
+            else:
+                misses.append(photo)
+    else:
+        misses = list(photos)
+    done = len(hits)
+    if progress and hits:
+        progress("scoring", done, total)
+
     raw_results: list[dict[str, Any]] = []
-    if use_pool and workers > 1 and total > 4:
+    if use_pool and workers > 1 and len(misses) > 4:
         try:
             import multiprocessing
 
@@ -135,20 +159,28 @@ def score_photos(
             # the child; spawn is also the only option on Windows.
             ctx = multiprocessing.get_context("spawn")
             with ProcessPoolExecutor(max_workers=workers, initializer=_worker_init, mp_context=ctx) as ex:
-                for i, res in enumerate(ex.map(_score_one, photos, chunksize=4), 1):
+                for i, res in enumerate(ex.map(_score_one, misses, chunksize=4), 1):
                     raw_results.append(res)
                     if progress:
-                        progress("scoring", i, total)
+                        progress("scoring", done + i, total)
         except Exception as exc:  # noqa: BLE001 - fall back to sequential (e.g. restricted env)
             logger.warning("ProcessPool failed (%s); scoring sequentially", exc)
             raw_results = []
-    if len(raw_results) != total:
+    if len(raw_results) != len(misses):
         _worker_init()
         raw_results = []
-        for i, photo in enumerate(photos, 1):
+        for i, photo in enumerate(misses, 1):
             raw_results.append(_score_one(photo))
             if progress:
-                progress("scoring", i, total)
+                progress("scoring", done + i, total)
+
+    if score_cache is not None:
+        by_pid_miss = {r["pid"]: r for r in raw_results}
+        for photo in misses:
+            res = by_pid_miss.get(photo.pid)
+            if res is not None:
+                score_cache.put(_source(photo), res)
+    raw_results.extend(hits.values())
 
     by_pid = {r["pid"]: r for r in raw_results}
     scored: list[ScoredPhoto] = []
@@ -158,7 +190,7 @@ def score_photos(
         r = by_pid.get(photo.pid)
         if r is None:
             continue
-        faces = [FaceResult(box=b, eyes_open=o, confidence=c) for b, o, c in r.get("faces", [])]
+        faces = [FaceResult(box=tuple(b), eyes_open=o, confidence=c) for b, o, c in r.get("faces", [])]
         scored.append(
             ScoredPhoto(
                 photo=photo,

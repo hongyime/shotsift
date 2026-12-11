@@ -13,6 +13,7 @@ input,select{background:#222;color:#eee;border:1px solid #555;border-radius:6px;
 #gridSpacer{position:relative}
 .card{position:absolute;width:232px;height:210px;background:#1c1c1c;border:2px solid transparent;border-radius:8px;overflow:hidden;cursor:pointer}
 .card.focused{border-color:#6bf}
+.card.selected{box-shadow:inset 0 0 0 3px #fc5}
 .card.rejected{opacity:.45}
 .card img{width:100%;height:140px;object-fit:cover;background:#000;display:block}
 .card .meta{font-size:11px;color:#aaa;padding:4px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

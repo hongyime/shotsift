@@ -17,7 +17,7 @@ the next improvements, specced in SPEC.md §T as T25–T33.
 | VG2 | Real Resolve 21 import test (RAW + TIFF, rating-folder bins) | P1 | Bryan | 30 min | "Resolve-ready" claim (G6) |
 | VG3 | Bryan's Canon RAW samples in the `-m raw` matrix | P2 | Bryan | 10 min | Canon-first confidence (T3/T4) |
 | VG4 | Weekly `-m raw` CI job never yet executed | P2 | Any agent with `gh` auth | 10 min + CI time | Corpus-drift detection (T22) |
-| VG5 | Visual QA by eye at 1400×900 and 1280×720 | P2 | Evaluator (inside VG1) | 30 min | UX sign-off (§6 of protocol) |
+| VG5 | Visual QA by eye at 1400×900 and 1280×720 | P2 | Evaluator (inside VG1) | 30 min | UX sign-off (§6 of protocol); screenshots regenerated, geometry audit clean, by-eye pending |
 | VG6 | STATE.md stale "T21/T22 pending CI" line | done | — | — | Fixed in the speccing commit; SPEC all-done + CI green on `40e4a97` |
 
 Recommended order: **VG4** (dispatch now, proves the weekly job while doing other
@@ -40,6 +40,9 @@ not build v0.3, fresh session, clean clone of `origin/main`:
 
 Done when: a committed evaluator report exists at a HEAD ≥ the build commits,
 written by a session that is not the builder's.
+
+Status 2026-12-11: attempted via a fresh subagent — see final report notes in PLAN.md
+build log (VG1 remains open until an evaluator report is committed).
 
 ### VG2 — Real Resolve 21 import test (P1, owner: Bryan)
 
@@ -93,6 +96,12 @@ against a local server with the `samples/` folder (Playwright, 1400×900 and
 checklist (no overlap/overflow, AI hint vs user rating unambiguous, focus visible,
 errors actionable), and keep the PNGs under `reports/screenshots/` as evidence.
 Findings become §B rows or fixes via new tickets; PASS requires the checklist clean.
+
+Status 2026-12-11: screenshots regenerated deterministically (`scripts/screenshots.py`
+→ `reports/screenshots/`, 1400×900 grid/loupe/compare/export + 1280×720 grid).
+By-eye review tool was unavailable in both sessions; a DOM/geometry audit at
+1400×900 passed instead (no horizontal overflow, loupe preview loads, exactly one
+focused card). By-eye PASS still pending a working visual review (Bryan or evaluator).
 
 ### VG6 — Doc debt (done)
 

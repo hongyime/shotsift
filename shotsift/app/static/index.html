@@ -28,8 +28,19 @@
      AI suggests, you decide.</p>
   <label>Event name <input id="eventName" type="text" placeholder="e.g. SMU Patrons Day"></label>
   <button id="landingOpenBtn" type="button">Choose a folder…</button>
+  <h2>Thumbnail cache</h2>
+  <div id="cacheStats" class="muted">cache: …</div>
+  <button id="cacheClearBtn" type="button">Clear thumbnail/preview cache</button>
   <h2>Recent sessions</h2>
   <ul id="recentList"></ul>
+</section>
+
+<section id="historyPanel" hidden>
+  <h2>Undo history</h2>
+  <ul id="historyList"></ul>
+  <button id="historyUndoBtn" type="button">Undo (Ctrl+Z)</button>
+  <button id="historyRedoBtn" type="button">Redo (Ctrl+Shift+Z)</button>
+  <button id="historyCloseBtn" type="button">Close</button>
 </section>
 
 <section id="progressWrap" hidden>
@@ -44,7 +55,16 @@
       <option>Blink</option><option>Dark</option><option>Bright</option>
     </select>
   </label>
+  <label>Order
+    <select id="sortSelect" aria-label="Photo order">
+      <option value="capture">Capture order</option>
+      <option value="keeper_asc">Worst first</option>
+      <option value="keeper_desc">Best first</option>
+    </select>
+  </label>
   <span id="counts" class="muted"></span>
+  <span id="selectionCount" class="muted"></span>
+  <button id="historyBtn" type="button">History</button>
   <span class="spacer"></span>
   <span class="muted">1–5 rate · 0/X reject · U clear · Ctrl+Z undo · ? keys</span>
 </section>
@@ -95,6 +115,7 @@
       <select id="exportResolveMode"><option value="auto" selected>auto (unsupported bodies)</option><option value="always">always</option><option value="never">never</option></select>
     </label>
     <label><input id="exportXmp" type="checkbox"> also write XMP sidecars (darktable / Capture One)</label>
+    <div id="exportEstimate" class="muted" role="status">estimating…</div>
     <h3>What's in this export?</h3>
     <pre id="exportDocs" class="docs"></pre>
     <progress id="exportProgress" value="0" max="1" hidden></progress>
@@ -115,7 +136,9 @@
       <tr><td>U</td><td>clear rating</td></tr>
       <tr><td>← → ↑ ↓</td><td>move</td></tr>
       <tr><td>G / L / C</td><td>grid / loupe / compare</td></tr>
-      <tr><td>Space</td><td>loupe</td></tr>
+      <tr><td>Space</td><td>loupe (grid: toggle selection)</td></tr>
+      <tr><td>Shift+click / Shift+arrows</td><td>range-select photos</td></tr>
+      <tr><td>Ctrl+Shift+Z</td><td>redo</td></tr>
       <tr><td>Z</td><td>100% zoom in loupe</td></tr>
       <tr><td>A</td><td>toggle auto-advance</td></tr>
       <tr><td>Ctrl+Z</td><td>undo</td></tr>

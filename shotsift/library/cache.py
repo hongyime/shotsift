@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import shutil
 from pathlib import Path
 
 from ..core.preview import preview_jpeg_bytes
@@ -40,3 +41,22 @@ class DerivativeCache:
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(data)
         return dest
+
+    def stats(self) -> dict:
+        out = {}
+        for kind in ("thumbs", "previews"):
+            d = self.root / kind
+            files = [f for f in d.rglob("*") if f.is_file()] if d.exists() else []
+            out[kind] = {"files": len(files), "bytes": sum(f.stat().st_size for f in files)}
+        return out
+
+    def clear(self, kind: str) -> dict:
+        kinds = ("thumbs", "previews") if kind == "all" else (kind,)
+        removed = {}
+        for k in kinds:
+            before = self.stats()[k]
+            d = self.root / k
+            if d.exists():
+                shutil.rmtree(d)
+            removed[k] = before
+        return {"cleared": removed}
