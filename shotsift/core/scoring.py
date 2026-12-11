@@ -181,14 +181,3 @@ def suggest(bursts: list[list[ScoredPhoto]]) -> None:
             if s.blink:
                 stars = min(2, stars)
             s.suggested_stars = max(1, min(5, stars))
-
-
-# Back-compat alias (v0.2 name).
-rate_burst_best = suggest
-
-
-def burst_of(scored: list[ScoredPhoto], pid: str) -> list[ScoredPhoto]:
-    for s in scored:
-        if s.pid == pid:
-            return [x for x in scored if x.burst_id == s.burst_id]
-    return []

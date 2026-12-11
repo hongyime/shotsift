@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import logging
 import re
-import threading
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -82,10 +81,7 @@ def _mtime_dt(path: Path) -> datetime | None:
 
 
 class MetadataReader:
-    """One per worker process/thread. Thread-local pyexiv2 usage."""
-
-    def __init__(self) -> None:
-        self._local = threading.local()
+    """One per worker process (pyexiv2 is not thread-safe); stateless otherwise."""
 
     def _pyexiv2_meta(self, path: Path) -> PhotoMeta | None:
         try:

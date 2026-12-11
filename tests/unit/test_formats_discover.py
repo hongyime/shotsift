@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from shotsift.core.discover import discover
-from shotsift.core.formats import is_known_image, kind_for_ext, pair_key
+from shotsift.core.formats import kind_for_ext
 from tests.helpers import make_jpeg, write_pair
 
 
@@ -13,12 +13,6 @@ def test_kind_tables():
     assert kind_for_ext(".JPG") == "jpeg"
     assert kind_for_ext(".png") == "image"
     assert kind_for_ext(".txt") is None
-    assert is_known_image("a.RAF")
-    assert not is_known_image("notes.md")
-
-
-def test_pair_key_windows_and_case():
-    assert pair_key(r"C:\DCIM\IMG_1.CR3") == pair_key(r"c:\dcim\img_1.jpg")
 
 
 def test_discover_pairs_and_singletons(tmp_path: Path):

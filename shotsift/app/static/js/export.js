@@ -1,5 +1,5 @@
 // Export panel (SPEC T16/T18-T20): dest picker, options, single-source docs (V9).
-import { api, el, S } from "./api.js";
+import { api, S } from "./api.js";
 import { openBrowse } from "./browse.js";
 
 export async function refreshEstimate() {
@@ -89,7 +89,6 @@ export function initExport(closeModal) {
       startBtn.disabled = false;
       status.textContent = e.message;
     }
-    void el;
   });
   return closeModal;
 }

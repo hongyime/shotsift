@@ -13,7 +13,6 @@ import numpy as np
 class FaceResult:
     box: tuple[int, int, int, int]
     eyes_open: bool = True
-    focus_score: float = 0.0
     confidence: float = 0.0
 
 
