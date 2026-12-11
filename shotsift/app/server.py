@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import secrets
 import threading
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -32,6 +33,23 @@ class Settings:
     workers: int | None = None
 
 
+class _ProgressWriter:
+    """Throttled set_progress sink (V36): at most one DB commit per interval."""
+
+    def __init__(self, store: SessionStore, session_id: int, interval: float = 0.25) -> None:
+        self._store = store
+        self._session_id = session_id
+        self._interval = interval
+        self._last = -interval
+        self._clock = time.monotonic
+
+    def __call__(self, phase: str, done: int, total: int) -> None:
+        now = self._clock()
+        if now - self._last >= self._interval:
+            self._last = now
+            self._store.set_progress(self._session_id, "scoring", phase, done, total)
+
+
 def _run_scan(app: FastAPI, session_id: int, folder: str) -> None:
     store: SessionStore = app.state.store
     settings: Settings = app.state.settings
@@ -40,8 +58,7 @@ def _run_scan(app: FastAPI, session_id: int, folder: str) -> None:
         photos = discover(folder)
         store.set_progress(session_id, "scoring", "scoring", 0, len(photos))
 
-        def progress(phase: str, done: int, total: int) -> None:
-            store.set_progress(session_id, "scoring", phase, done, total)
+        progress = _ProgressWriter(store, session_id)
 
         result = score_photos(
             photos,

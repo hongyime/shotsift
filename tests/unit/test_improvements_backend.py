@@ -87,6 +87,59 @@ def test_v27_one_bad_photo_does_not_abort_sequential_scan(tmp_path: Path, monkey
     assert by_pid["IMG_0000"].preview_ok and by_pid["IMG_0002"].preview_ok
 
 
+def test_v36_progress_writer_throttles_writes():
+    from shotsift.app.server import _ProgressWriter
+
+    calls = []
+
+    class FakeStore:
+        def set_progress(self, sid, status, phase, done, total, error=""):
+            calls.append((done, total))
+
+    clock = [100.0]
+    writer = _ProgressWriter(FakeStore(), 1, interval=0.25)
+    writer._clock = lambda: clock[0]
+    for i in range(100):
+        writer("scoring", i, 100)
+    assert len(calls) == 1  # burst of 100 callbacks at one instant -> one DB write
+    clock[0] += 0.3
+    writer("scoring", 100, 100)
+    assert len(calls) == 2
+
+
+def test_v36_score_cache_put_many(tmp_path: Path):
+    folder = tmp_path / "card"
+    jpgs = [make_jpeg(folder / f"IMG_000{i}.JPG") for i in range(3)]
+    cache = ScoreCache(tmp_path / "scores.db")
+    cache.put_many([(p, {"pid": f"IMG_000{i}", "v": i}) for i, p in enumerate(jpgs)])
+    assert [cache.get(p)["v"] for p in jpgs] == [0, 1, 2]
+    cache.close()
+
+
+def test_v36_export_state_flushes_periodically(tmp_path: Path, monkeypatch):
+    import shotsift.export.copy as copy_mod
+
+    flushes = []
+    real_flush = copy_mod._ExportState.flush
+
+    def counting(self):
+        flushes.append(1)
+        return real_flush(self)
+
+    monkeypatch.setattr(copy_mod._ExportState, "flush", counting)
+    src_dir = tmp_path / "card"
+    photos = []
+    for i in range(30):
+        jpg = make_jpeg(src_dir / f"IMG_{i:04d}.JPG", size=(32, 24))
+        photos.append(_photo(f"IMG_{i:04d}.JPG", 5, jpeg=str(jpg)))
+    run_export(photos, tmp_path / "out", "evt", min_rating=3, kinds="jpeg", resolve_mode="never")
+    assert 1 <= len(flushes) <= 3  # every 25 files + final, not once per file (30)
+    import json as _json
+
+    data = _json.loads((tmp_path / "out" / "evt" / copy_mod.STATE_NAME).read_text())
+    assert len(data["files"]) == 30
+
+
 def test_export_estimate_matches_actual(tmp_path: Path):
     src_dir = tmp_path / "card"
     jpg = make_jpeg(src_dir / "IMG_0001.JPG")

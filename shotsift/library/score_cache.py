@@ -45,13 +45,20 @@ class ScoreCache:
         return json.loads(row[0]) if row else None
 
     def put(self, source_path: str | Path, payload: dict[str, Any]) -> None:
-        key = file_key(source_path)
-        if key is None:
+        self.put_many([(source_path, payload)])
+
+    def put_many(self, items: list[tuple[str | Path, dict[str, Any]]]) -> None:
+        """Batch insert with one commit (V36; the pipeline scores in bulk)."""
+        rows = []
+        for source_path, payload in items:
+            key = file_key(source_path)
+            if key is not None:
+                rows.append((*key, json.dumps(payload)))
+        if not rows:
             return
         with self._lock:
-            self._conn.execute(
-                "INSERT OR REPLACE INTO scores (path,size,mtime_ns,payload) VALUES (?,?,?,?)",
-                (*key, json.dumps(payload)),
+            self._conn.executemany(
+                "INSERT OR REPLACE INTO scores (path,size,mtime_ns,payload) VALUES (?,?,?,?)", rows
             )
             self._conn.commit()
 

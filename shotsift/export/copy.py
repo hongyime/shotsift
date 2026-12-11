@@ -122,6 +122,7 @@ class _ExportState:
     def __init__(self, event_dir: Path) -> None:
         self.path = event_dir / STATE_NAME
         self.files: dict[str, dict[str, Any]] = {}
+        self._pending = 0
         if self.path.exists():
             try:
                 data = json.loads(self.path.read_text(encoding="utf-8"))
@@ -135,9 +136,17 @@ class _ExportState:
 
     def record(self, key: str, dest_rel: str, size: int) -> None:
         self.files[key] = {"dest": dest_rel, "size": size}
+        self._pending += 1
+        if self._pending >= 25:  # V36: flush periodically, not per file; resume re-verifies sizes (V24)
+            self.flush()
+
+    def flush(self) -> None:
+        if not self._pending:
+            return
         tmp = self.path.with_suffix(".json.tmp")
         tmp.write_text(json.dumps({"version": 1, "files": self.files}, indent=1), encoding="utf-8")
         tmp.replace(self.path)
+        self._pending = 0
 
 
 def _row(
@@ -265,6 +274,7 @@ def run_export(
         if progress:
             progress(i, len(work), dest.name)
 
+    state.flush()
     buf = io.StringIO()
     writer = csv.DictWriter(
         buf,

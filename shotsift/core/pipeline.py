@@ -197,12 +197,11 @@ def score_photos(
             if progress:
                 progress("scoring", done + i, total)
 
-    if score_cache is not None:
+    if score_cache is not None and misses:
         by_pid_miss = {r["pid"]: r for r in raw_results}
-        for photo in misses:
-            res = by_pid_miss.get(photo.pid)
-            if res is not None:
-                score_cache.put(_source(photo), res)
+        score_cache.put_many(
+            [(_source(photo), by_pid_miss[photo.pid]) for photo in misses if photo.pid in by_pid_miss]
+        )
     raw_results.extend(hits.values())
 
     by_pid = {r["pid"]: r for r in raw_results}
