@@ -1,5 +1,5 @@
 // Export panel (SPEC T16/T18-T20): dest picker, options, single-source docs (V9).
-import { api, S } from "./api.js";
+import { api, closeModal, openModal, S } from "./api.js";
 import { openBrowse } from "./browse.js";
 
 export async function refreshEstimate() {
@@ -29,20 +29,20 @@ async function refreshDocs() {
   document.getElementById("exportDocs").textContent = data.text;
 }
 
-export function initExport(closeModal) {
+export function initExport() {
   document.getElementById("exportKinds").addEventListener("change", () => { refreshDocs().catch(() => {}); refreshEstimate(); });
   for (const id of ["exportMinRating", "exportResolveMode"]) {
     document.getElementById(id).addEventListener("change", () => refreshEstimate());
   }
   document.getElementById("exportDestBrowseBtn").addEventListener("click", () => {
-    document.getElementById("exportModal").hidden = true;
+    closeModal("exportModal");
     openBrowse((path) => {
       document.getElementById("exportDest").value = path;
-      document.getElementById("exportModal").hidden = false;
+      openModal("exportModal");
     }, "Choose export destination");
   });
   document.getElementById("exportCancelBtn").addEventListener("click", () => {
-    document.getElementById("exportModal").hidden = true;
+    closeModal("exportModal");
   });
   document.getElementById("exportStartBtn").addEventListener("click", async () => {
     const status = document.getElementById("exportStatus");
@@ -90,12 +90,11 @@ export function initExport(closeModal) {
       status.textContent = e.message;
     }
   });
-  return closeModal;
 }
 
 export async function openExportPanel() {
   document.getElementById("exportEvent").value = S.eventName || "";
-  document.getElementById("exportModal").hidden = false;
+  openModal("exportModal");
   await refreshDocs().catch(() => {});
   await refreshEstimate();
 }

@@ -1,5 +1,5 @@
 // Folder browser modal (SPEC T12): removable roots first, path entry, up/open.
-import { api, el, S } from "./api.js";
+import { api, closeModal, el, openModal, S, showError } from "./api.js";
 
 let currentPath = null;
 
@@ -20,9 +20,12 @@ async function load(path) {
   const list = document.getElementById("browseEntries");
   list.replaceChildren();
   for (const entry of data.entries) {
-    const li = el("li", entry.is_dir ? "📁 " : "", null);
-    li.appendChild(document.createTextNode(entry.name)); // text only (V12)
-    li.addEventListener("click", () => { if (entry.is_dir) load(entry.path); });
+    const li = el("li");
+    const button = el("button", entry.is_dir ? `Folder: ${entry.name}` : entry.name, "browserEntry");
+    button.type = "button";
+    button.disabled = !entry.is_dir;
+    button.addEventListener("click", () => load(entry.path)); // text only (V12)
+    li.appendChild(button);
     list.appendChild(li);
   }
 }
@@ -30,12 +33,12 @@ async function load(path) {
 export function openBrowse(onPick, title) {
   S.browseTarget = onPick;
   if (title) document.getElementById("browseTitle").textContent = title;
-  document.getElementById("browseModal").hidden = false;
-  load(currentPath || "").catch((e) => alert(e.message));
+  openModal("browseModal");
+  load(currentPath || "").catch((e) => showError(e.message));
 }
 
 export function closeBrowse() {
-  document.getElementById("browseModal").hidden = true;
+  closeModal("browseModal");
   S.browseTarget = null;
 }
 
@@ -45,13 +48,13 @@ export function initBrowse() {
     try {
       const data = await api(`/api/browse?path=${encodeURIComponent(currentPath || "")}`);
       if (data.parent) load(data.parent);
-    } catch (e) { alert(e.message); }
+    } catch (e) { showError(e.message); }
   });
   document.getElementById("browsePathInput").addEventListener("change", (e) => load(e.target.value));
   document.getElementById("browseOpenBtn").addEventListener("click", () => {
     const path = document.getElementById("browsePathInput").value.trim();
     const target = S.browseTarget;
     closeBrowse();
-    if (target && path) target(path);
+    if (target && path) Promise.resolve(target(path)).catch((e) => showError(e.message));
   });
 }

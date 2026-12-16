@@ -1,7 +1,7 @@
 // Virtualised grid (SPEC T13, V8): <=~300 cards in DOM regardless of photo count.
 import { el, pidUrl, prefetchNeighbours, S, visiblePhotos } from "./api.js";
 
-const CARD_W = 232, CARD_H = 210, GAP = 12, MAX_CARDS = 300;
+const CARD_H = 224, GAP = 12, MAX_CARDS = 300;
 let scrollEl, spacer;
 
 export function starsText(rating) {
@@ -9,20 +9,32 @@ export function starsText(rating) {
   return "★".repeat(rating) + "☆".repeat(5 - rating);
 }
 
-function cardFor(photo, index) {
+function metrics() {
+  // clientWidth includes the scroll container's padding; cards are laid out in the content box.
+  const style = scrollEl ? getComputedStyle(scrollEl) : null;
+  const width = scrollEl
+    ? Math.max(0, scrollEl.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight))
+    : 1000;
+  const columns = width < 480 ? 1 : Math.max(2, Math.floor(width / 224));
+  return { columns, width: (width - GAP * (columns - 1)) / columns };
+}
+
+function cardFor(photo, index, layout) {
   const card = el(
-    "div",
+    "button",
     null,
     "card" +
       (index === S.current ? " focused" : "") +
       (photo.rejected ? " rejected" : "") +
       (S.selected.has(photo.pid) ? " selected" : ""),
   );
+  card.type = "button";
+  card.setAttribute("aria-label", `${photo.name}, ${photo.rating || "unrated"} stars${photo.rejected ? ", rejected" : ""}`);
   card.dataset.index = String(index);
   card.dataset.pid = photo.pid;
-  card.style.left = `${(index % cols()) * (CARD_W + GAP)}px`;
-  card.style.top = `${Math.floor(index / cols()) * (CARD_H + GAP)}px`;
-  card.setAttribute("tabindex", "-1");
+  card.style.width = `${layout.width}px`;
+  card.style.left = `${(index % layout.columns) * (layout.width + GAP)}px`;
+  card.style.top = `${Math.floor(index / layout.columns) * (CARD_H + GAP)}px`;
 
   const img = el("img", null);
   img.alt = photo.name + " thumbnail";
@@ -61,17 +73,13 @@ function cardFor(photo, index) {
   return card;
 }
 
-function cols() {
-  const w = scrollEl ? scrollEl.clientWidth : 1000;
-  return Math.max(1, Math.floor(w / (CARD_W + GAP)));
-}
-
 export function renderGrid(force) {
   const list = visiblePhotos();
-  const c = cols();
+  const layout = metrics();
+  const c = layout.columns;
   const rows = Math.ceil(list.length / c);
   spacer.style.height = `${rows * (CARD_H + GAP)}px`;
-  spacer.style.width = `${c * (CARD_W + GAP)}px`;
+  spacer.style.width = `${c * layout.width + (c - 1) * GAP}px`;
 
   const scrollTop = scrollEl.scrollTop;
   const viewportH = scrollEl.clientHeight || 600;
@@ -83,7 +91,7 @@ export function renderGrid(force) {
 
   spacer.replaceChildren();
   for (let i = startRow * c; i < Math.min(list.length, endRow * c); i++) {
-    spacer.appendChild(cardFor(list[i], i));
+    spacer.appendChild(cardFor(list[i], i, layout));
   }
   window.dispatchEvent(new CustomEvent("shotsift:selection"));
   if (typeof requestIdleCallback === "function") {
@@ -97,7 +105,7 @@ export function renderGrid(force) {
 }
 
 export function scrollToCurrent() {
-  const c = cols();
+  const c = metrics().columns;
   const row = Math.floor(S.current / c);
   const y = row * (CARD_H + GAP);
   if (y < scrollEl.scrollTop || y > scrollEl.scrollTop + scrollEl.clientHeight - CARD_H) {

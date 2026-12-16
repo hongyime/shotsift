@@ -1,5 +1,14 @@
 # Current State
 
+**Done, verified, committed (2026-12-16):** Scope C front-end redesign from
+`/home/bryan/.codex/attachments/3a3ba7dd-5ee7-4b48-a034-abd9ad2a85fe/approved-plan.md`
+(Codex implementation, independently verified here). Static front-end files only: API contracts,
+stable selector IDs, keyboard culling, and grid/filmstrip virtualisation remain intact.
+Evidence: `node --check` all UI modules, `ruff check shotsift scripts tests`, `pytest` (104 passed,
+88.97% coverage), and the e2e browser suite (7/7, Playwright) pass. The browser ban was lifted for
+this verification; one grid overflow bug (card width ignored `#gridScroll` padding) was fixed.
+Untracked `out/` and `samples/*.xmp` belong to Bryan and are untouched.
+
 **Read order for v0.3:** `SPEC.md` (authoritative; T1–T24 done, improvements T25–T33 specced)
 -> `.agents/handoffs/2026-12-09-shotsift-v03-tickets.md` ->
 `.agents/handoffs/2026-12-09-v03-verification-backlog.md` (VG1–VG6 triage + T25–T33 order) ->

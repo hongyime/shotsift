@@ -19,18 +19,20 @@ export function renderCompare() {
   const hi = Math.min(burst.length - 1, S.compareIndex + WINDOW);
   for (let i = lo; i <= hi; i++) {
     const photo = burst[i];
-    const frame = el("div", null, "compareFrame" + (i === S.compareIndex ? " highlight" : ""));
+    const frame = el("button", null, "compareFrame" + (i === S.compareIndex ? " highlight" : ""));
+    frame.type = "button";
+    frame.setAttribute("aria-label", `Select ${photo.name}`);
     const img = el("img", null);
     img.alt = photo.name + " preview";
     img.loading = "lazy";
     img.src = pidUrl(S.sessionId, photo.pid, "preview");
     img.onerror = () => { img.alt = "no preview"; };
-    img.addEventListener("click", () => { S.compareIndex = i; renderCompare(); });
     frame.appendChild(img);
     const label = el("div", null);
     label.appendChild(document.createTextNode(
       `${photo.name} · ${starsText(photo.rating)}${photo.ai_best ? " · AI best" : ""}${photo.rejected ? " · rejected" : ""}`));
     frame.appendChild(label);
+    frame.addEventListener("click", () => { S.compareIndex = i; renderCompare(); });
     row.appendChild(frame);
   }
   const meta = document.getElementById("compareMeta");

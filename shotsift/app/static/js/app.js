@@ -1,5 +1,5 @@
 // ShotSift v0.3 UI glue: sessions, views, keyboard (C6), finish/restore, cheat sheet.
-import { api, el, S, visiblePhotos } from "./api.js";
+import { api, closeActiveModal, closeModal, el, initModal, openModal, S, showError, showStatus, visiblePhotos } from "./api.js";
 import { initBrowse, openBrowse } from "./browse.js";
 import { initGrid, renderGrid, scrollToCurrent } from "./grid.js";
 import { installKeys } from "./keys.js";
@@ -36,6 +36,9 @@ function setView(view) {
   $("gridScroll").hidden = view !== "grid";
   $("loupeView").hidden = view !== "loupe";
   $("compareView").hidden = view !== "compare";
+  for (const [id, name] of [["viewGridBtn", "grid"], ["viewLoupeBtn", "loupe"], ["viewCompareBtn", "compare"]]) {
+    $(id).setAttribute("aria-pressed", String(view === name));
+  }
   if (view === "grid") { renderGrid(true); scrollToCurrent(); }
   if (view === "loupe") renderLoupe();
   if (view === "compare") { S.compareIndex = 0; renderCompare(); }
@@ -196,8 +199,9 @@ async function pollSession(sessionId) {
     $("progressBar").value = s.total ? s.done / s.total : 0;
     if (s.status === "done" || s.status === "error") {
       $("progressWrap").hidden = s.status === "done";
-      if (s.status === "error") { alert(`Session failed: ${s.error}`); return; }
+      if (s.status === "error") { showError(`Session failed: ${s.error}`); return; }
       await loadPhotos();
+      showStatus(`Ready: ${S.photos.length} photos loaded.`);
       return;
     }
     await new Promise((r) => setTimeout(r, 300));
@@ -239,9 +243,10 @@ async function refreshRecent() {
 }
 
 function init() {
+  for (const id of ["browseModal", "exportModal", "historyPanel", "cheatSheet"]) initModal(id);
   initBrowse();
   initGrid();
-  initExport(() => { $("exportModal").hidden = true; });
+  initExport();
 
   $("openFolderBtn").addEventListener("click", () => openBrowse(startSession, "Open a card folder"));
   $("landingOpenBtn").addEventListener("click", () => openBrowse(startSession, "Open a card folder"));
@@ -249,8 +254,8 @@ function init() {
   $("viewLoupeBtn").addEventListener("click", () => setView("loupe"));
   $("viewCompareBtn").addEventListener("click", () => setView("compare"));
   $("exportBtn").addEventListener("click", () => openExportPanel());
-  $("helpBtn").addEventListener("click", () => { $("cheatSheet").hidden = false; });
-  $("cheatCloseBtn").addEventListener("click", () => { $("cheatSheet").hidden = true; });
+  $("helpBtn").addEventListener("click", () => openModal("cheatSheet"));
+  $("cheatCloseBtn").addEventListener("click", () => closeModal("cheatSheet"));
   window.addEventListener("shotsift:loupe", () => setView("loupe"));
   window.addEventListener("shotsift:state", persistState);
   window.addEventListener("shotsift:selection", refreshCounts);
@@ -268,18 +273,19 @@ function init() {
     else renderCompare();
   });
   $("historyBtn").addEventListener("click", async () => {
-    $("historyPanel").hidden = !$("historyPanel").hidden;
+    openModal("historyPanel");
     await refreshHistory();
   });
-  $("historyCloseBtn").addEventListener("click", () => { $("historyPanel").hidden = true; });
-  $("historyUndoBtn").addEventListener("click", () => undo().catch((err) => alert(err.message)));
-  $("historyRedoBtn").addEventListener("click", () => redo().catch((err) => alert(err.message)));
+  $("historyCloseBtn").addEventListener("click", () => closeModal("historyPanel"));
+  $("historyUndoBtn").addEventListener("click", () => undo().catch((err) => showError(err.message)));
+  $("historyRedoBtn").addEventListener("click", () => redo().catch((err) => showError(err.message)));
   $("cacheClearBtn").addEventListener("click", async () => {
     if (!window.confirm("Delete all cached thumbnails/previews? Originals and ratings are untouched.")) return;
     try {
       await api("/api/cache/clear", { method: "POST", body: JSON.stringify({ kind: "all" }) });
       await refreshCacheStats();
-    } catch (err) { alert(err.message); }
+      showStatus("Derivative cache cleared.");
+    } catch (err) { showError(err.message); }
   });
   $("hintFilter").addEventListener("change", (e) => {
     S.filterHint = e.target.value; S.current = 0; renderGrid(true);
@@ -288,8 +294,11 @@ function init() {
     if (!S.sessionId) return;
     const picks = S.photos.filter((p) => p.ai_best).length;
     if (!window.confirm(`Apply suggested ratings to ${picks} AI pick(s)? You can undo with Ctrl+Z.`)) return;
-    const data = await api(`/api/sessions/${S.sessionId}/accept-ai`, { method: "POST", body: "{}" });
-    applyReturned(data.photos);
+    try {
+      const data = await api(`/api/sessions/${S.sessionId}/accept-ai`, { method: "POST", body: "{}" });
+      applyReturned(data.photos);
+      showStatus(`Applied ${picks} AI pick(s).`);
+    } catch (err) { showError(err.message); }
   });
   $("finishBtn").addEventListener("click", async () => {
     if (!S.sessionId) return;
@@ -300,8 +309,8 @@ function init() {
     try {
       const result = await api(`/api/sessions/${S.sessionId}/finish`, { method: "POST", body: "{}" });
       await loadPhotos();
-      alert(`Finished: moved ${result.moved_files} file(s).${result.errors?.length ? ` ${result.errors.length} missing file(s) — see History.` : ""}`);
-    } catch (e) { alert(e.message); } finally { btn.disabled = false; }
+      showStatus(`Finished: moved ${result.moved_files} file(s).${result.errors?.length ? ` ${result.errors.length} missing file(s) — see History.` : ""}`);
+    } catch (e) { showError(e.message); } finally { btn.disabled = false; }
   });
   $("restoreBtn").addEventListener("click", async () => {
     if (!S.sessionId) return;
@@ -310,22 +319,22 @@ function init() {
     try {
       const result = await api(`/api/sessions/${S.sessionId}/restore`, { method: "POST", body: "{}" });
       await loadPhotos();
-      alert(`Restored ${result.restored_files} file(s).${result.errors?.length ? ` ${result.errors.length} file(s) missing from _rejected/.` : ""}`);
-    } catch (e) { alert(e.message); } finally { btn.disabled = false; }
+      showStatus(`Restored ${result.restored_files} file(s).${result.errors?.length ? ` ${result.errors.length} file(s) missing from _rejected/.` : ""}`);
+    } catch (e) { showError(e.message); } finally { btn.disabled = false; }
   });
 
   installKeys((e) => {
     if (e.key === "Escape") {
-      $("cheatSheet").hidden = true;
+      closeActiveModal();
       return;
     }
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && e.shiftKey) { e.preventDefault(); redo().catch(alert); return; }
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); undo().catch(alert); return; }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && e.shiftKey) { e.preventDefault(); redo().catch((err) => showError(err.message)); return; }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); undo().catch((err) => showError(err.message)); return; }
     if (!S.sessionId) return;
     const k = e.key;
-    if (k >= "1" && k <= "5") { act("rate", Number(k)).catch((err) => alert(err.message)); }
-    else if (k === "0" || k.toLowerCase() === "x") { if (k !== "X" || !e.shiftKey) act("reject").catch((err) => alert(err.message)); }
-    else if (k.toLowerCase() === "u") { act("clear").catch((err) => alert(err.message)); }
+    if (k >= "1" && k <= "5") { act("rate", Number(k)).catch((err) => showError(err.message)); }
+    else if (k === "0" || k.toLowerCase() === "x") { if (k !== "X" || !e.shiftKey) act("reject").catch((err) => showError(err.message)); }
+    else if (k.toLowerCase() === "u") { act("clear").catch((err) => showError(err.message)); }
     else if (k === "ArrowRight" || k === "ArrowDown") {
       e.preventDefault();
       if (e.shiftKey && S.view === "grid") extendSelection(1);
@@ -351,13 +360,13 @@ function init() {
     else if (k.toLowerCase() === "c") setView("compare");
     else if (k.toLowerCase() === "z") toggleZoom();
     else if (k.toLowerCase() === "a") { const cb = $("autoAdvance"); cb.checked = !cb.checked; }
-    else if (k === "?") { $("cheatSheet").hidden = !$("cheatSheet").hidden; }
+    else if (k === "?") { if ($("cheatSheet").hidden) openModal("cheatSheet"); else closeModal("cheatSheet"); }
   });
 
   refreshRecent();
   refreshCacheStats();
   const folderParam = new URLSearchParams(location.search).get("folder");
-  if (folderParam) startSession(folderParam).catch((e) => alert(e.message));
+  if (folderParam) startSession(folderParam).catch((e) => showError(e.message));
 }
 
 init();

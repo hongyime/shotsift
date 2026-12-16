@@ -1,151 +1,178 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ShotSift — local culling</title>
-<link rel="stylesheet" href="/static/css/app.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ShotSift</title>
+  <link rel="stylesheet" href="/static/css/app.css">
 </head>
 <body>
+<a class="skipLink" href="#workspace">Skip to workspace</a>
 <header id="topbar">
-  <strong>ShotSift</strong>
-  <span id="sessionLabel" class="muted">no folder open</span>
-  <span class="spacer"></span>
-  <button id="openFolderBtn" type="button">Open folder…</button>
-  <button id="viewGridBtn" type="button">Grid (G)</button>
-  <button id="viewLoupeBtn" type="button">Loupe (L)</button>
-  <button id="viewCompareBtn" type="button">Compare (C)</button>
-  <button id="acceptAiBtn" type="button">Accept AI picks</button>
-  <button id="finishBtn" type="button">Finish</button>
-  <button id="restoreBtn" type="button">Restore rejects</button>
-  <button id="exportBtn" type="button">Export…</button>
-  <button id="helpBtn" type="button" aria-label="Keyboard shortcuts">?</button>
+  <div class="sessionBlock">
+    <div class="eyebrow">ShotSift · local culling</div>
+    <span id="sessionLabel" class="muted">no folder open</span>
+  </div>
+  <nav class="viewNav" aria-label="Workspace view">
+    <button id="viewGridBtn" type="button" aria-pressed="true">Grid <span aria-hidden="true">G</span></button>
+    <button id="viewLoupeBtn" type="button" aria-pressed="false">Loupe <span aria-hidden="true">L</span></button>
+    <button id="viewCompareBtn" type="button" aria-pressed="false">Compare <span aria-hidden="true">C</span></button>
+  </nav>
+  <div class="primaryActions">
+    <button id="openFolderBtn" type="button">Open folder</button>
+    <button id="acceptAiBtn" type="button">Accept AI picks</button>
+    <button id="finishBtn" type="button" class="danger">Finish</button>
+    <button id="restoreBtn" type="button">Restore rejects</button>
+    <button id="exportBtn" type="button" class="primary">Export</button>
+    <button id="historyBtn" type="button">History</button>
+    <button id="helpBtn" type="button" aria-label="Keyboard shortcuts">Help</button>
+  </div>
 </header>
 
-<section id="landing">
-  <h1>ShotSift</h1>
-  <p>Cull straight off the SD card. Photos stay put until you press Finish;
-     AI suggests, you decide.</p>
-  <label>Event name <input id="eventName" type="text" placeholder="e.g. SMU Patrons Day"></label>
-  <button id="landingOpenBtn" type="button">Choose a folder…</button>
-  <h2>Thumbnail cache</h2>
-  <div id="cacheStats" class="muted">cache: …</div>
-  <button id="cacheClearBtn" type="button">Clear thumbnail/preview cache</button>
-  <h2>Recent sessions</h2>
-  <ul id="recentList"></ul>
+<div id="appFeedback" aria-label="Application messages">
+  <div id="appStatus" class="feedback" role="status" aria-live="polite"></div>
+  <div id="appError" class="feedback" role="alert"></div>
+</div>
+
+<section id="landing" aria-labelledby="landingTitle">
+  <div class="eyebrow">A considered first pass</div>
+  <h1 id="landingTitle">Cull what matters.</h1>
+  <p class="landingIntro">Cull straight off the SD card. Photos stay put until you press Finish; AI suggests, you decide.</p>
+  <div class="landingGrid">
+    <div class="panel">
+      <label class="field" for="eventName">Event name
+        <input id="eventName" name="event-name" type="text" autocomplete="off" placeholder="e.g. SMU Patrons Day">
+      </label>
+      <div class="actionStack">
+        <button id="landingOpenBtn" type="button" class="primary">Choose a folder</button>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="eyebrow">Local management</div>
+      <h2>Thumbnail cache</h2>
+      <div id="cacheStats" class="muted">cache: …</div>
+      <button id="cacheClearBtn" type="button">Clear thumbnail/preview cache</button>
+    </div>
+  </div>
+  <section aria-labelledby="recentTitle">
+    <h2 id="recentTitle">Recent sessions</h2>
+    <ul id="recentList"></ul>
+  </section>
 </section>
 
-<section id="historyPanel" hidden>
-  <h2>Undo history</h2>
-  <ul id="historyList"></ul>
-  <button id="historyUndoBtn" type="button">Undo (Ctrl+Z)</button>
-  <button id="historyRedoBtn" type="button">Redo (Ctrl+Shift+Z)</button>
-  <button id="historyCloseBtn" type="button">Close</button>
-</section>
-
-<section id="progressWrap" hidden>
+<section id="progressWrap" hidden aria-label="Scanning progress">
   <div id="progressLabel" role="status">scanning…</div>
-  <progress id="progressBar" value="0" max="1"></progress>
+  <progress id="progressBar" value="0" max="1">0%</progress>
 </section>
 
-<section id="toolbar" hidden>
-  <label>Filter by AI hint
-    <select id="hintFilter" aria-label="Filter by AI hint">
-      <option value="">all</option><option>Best</option><option>Soft</option>
-      <option>Blink</option><option>Dark</option><option>Bright</option>
-    </select>
-  </label>
-  <label>Order
-    <select id="sortSelect" aria-label="Photo order">
-      <option value="capture">Capture order</option>
-      <option value="keeper_asc">Worst first</option>
-      <option value="keeper_desc">Best first</option>
-    </select>
-  </label>
+<section id="toolbar" hidden aria-label="Photo controls">
+  <div class="toolbarFields">
+    <label class="field" for="hintFilter">Filter by AI hint
+      <select id="hintFilter" name="hint-filter">
+        <option value="">all</option><option>Best</option><option>Soft</option>
+        <option>Blink</option><option>Dark</option><option>Bright</option>
+      </select>
+    </label>
+    <label class="field" for="sortSelect">Order
+      <select id="sortSelect" name="sort-order">
+        <option value="capture">Capture order</option>
+        <option value="keeper_asc">Worst first</option>
+        <option value="keeper_desc">Best first</option>
+      </select>
+    </label>
+  </div>
   <span id="counts" class="muted"></span>
   <span id="selectionCount" class="muted"></span>
-  <button id="historyBtn" type="button">History</button>
   <span class="spacer"></span>
   <span class="muted">1–5 rate · 0/X reject · U clear · Ctrl+Z undo · ? keys</span>
 </section>
 
-<main id="gridScroll" hidden aria-label="Photo grid">
-  <div id="gridSpacer"></div>
+<main id="workspace">
+  <section id="gridScroll" hidden aria-label="Photo grid">
+    <div id="gridSpacer"></div>
+  </section>
+
+  <section id="loupeView" hidden aria-label="Loupe view">
+    <div id="loupeMain"><img id="loupeImg" alt="Current photo preview"></div>
+    <div id="loupeMeta" class="muted"></div>
+    <label><input id="autoAdvance" name="auto-advance" type="checkbox"> auto-advance (A)</label>
+    <div id="filmstrip" aria-label="Filmstrip"></div>
+  </section>
+
+  <section id="compareView" hidden aria-label="Compare burst">
+    <div id="compareRow"></div>
+    <div id="compareMeta" class="muted"></div>
+  </section>
 </main>
 
-<section id="loupeView" hidden aria-label="Loupe view">
-  <div id="loupeMain"><img id="loupeImg" alt="Current photo preview"></div>
-  <div id="loupeMeta" class="muted"></div>
-  <label><input id="autoAdvance" type="checkbox"> auto-advance (A)</label>
-  <div id="filmstrip" aria-label="Filmstrip"></div>
-</section>
-
-<section id="compareView" hidden aria-label="Compare burst">
-  <div id="compareRow"></div>
-  <div id="compareMeta" class="muted"></div>
-</section>
-
-<div id="browseModal" class="modal" hidden role="dialog" aria-label="Choose folder">
-  <div class="modalCard">
-    <h2 id="browseTitle">Open a card folder</h2>
-    <div id="browseRoots"></div>
-    <label>Path <input id="browsePathInput" type="text"></label>
-    <button id="browseUpBtn" type="button">Up</button>
-    <ul id="browseEntries"></ul>
+<div id="historyPanel" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="historyTitle">
+  <section class="modalCard">
+    <button id="historyCloseBtn" class="modalClose" type="button">Close</button>
+    <header class="modalHeader"><h2 id="historyTitle">Undo history</h2></header>
+    <ul id="historyList"></ul>
     <div class="row">
-      <button id="browseCancelBtn" type="button">Cancel</button>
-      <button id="browseOpenBtn" type="button">Open this folder</button>
+      <button id="historyUndoBtn" type="button">Undo (Ctrl+Z)</button>
+      <button id="historyRedoBtn" type="button">Redo (Ctrl+Shift+Z)</button>
     </div>
-  </div>
+  </section>
 </div>
 
-<div id="exportModal" class="modal" hidden role="dialog" aria-label="Export keepers">
-  <div class="modalCard">
-    <h2>Export keepers</h2>
-    <label>Destination folder <input id="exportDest" type="text" placeholder="/path/to/exports"></label>
-    <button id="exportDestBrowseBtn" type="button">Browse…</button>
-    <label>Event name <input id="exportEvent" type="text"></label>
-    <label>Minimum rating
-      <select id="exportMinRating"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select>
+<div id="browseModal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="browseTitle">
+  <section class="modalCard">
+    <button id="browseCancelBtn" class="modalClose" type="button">Close</button>
+    <header class="modalHeader"><h2 id="browseTitle">Open a card folder</h2></header>
+    <div id="browseRoots"></div>
+    <label class="field" for="browsePathInput">Path
+      <input id="browsePathInput" name="path" type="text" autocomplete="off" data-autofocus>
     </label>
-    <label>Files
-      <select id="exportKinds"><option value="raw">RAW only</option><option value="jpeg">JPEG only</option><option value="both" selected>RAW + JPEG</option></select>
+    <button id="browseUpBtn" type="button">Up</button>
+    <ul id="browseEntries"></ul>
+    <div class="row"><button id="browseOpenBtn" type="button" class="primary">Open this folder</button></div>
+  </section>
+</div>
+
+<div id="exportModal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="exportTitle">
+  <section class="modalCard">
+    <button id="exportCancelBtn" class="modalClose" type="button">Close</button>
+    <header class="modalHeader"><h2 id="exportTitle">Export keepers</h2></header>
+    <label class="field" for="exportDest">Destination folder
+      <input id="exportDest" name="export-destination" type="text" autocomplete="off" placeholder="/path/to/exports" data-autofocus>
     </label>
-    <label>Resolve TIFF fallback
-      <select id="exportResolveMode"><option value="auto" selected>auto (unsupported bodies)</option><option value="always">always</option><option value="never">never</option></select>
+    <button id="exportDestBrowseBtn" type="button">Browse</button>
+    <label class="field" for="exportEvent">Event name
+      <input id="exportEvent" name="export-event" type="text" autocomplete="off">
     </label>
-    <label><input id="exportXmp" type="checkbox"> also write XMP sidecars (darktable / Capture One)</label>
+    <label class="field" for="exportMinRating">Minimum rating
+      <select id="exportMinRating" name="export-min-rating"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select>
+    </label>
+    <label class="field" for="exportKinds">Files
+      <select id="exportKinds" name="export-kinds"><option value="raw">RAW only</option><option value="jpeg">JPEG only</option><option value="both" selected>RAW + JPEG</option></select>
+    </label>
+    <label class="field" for="exportResolveMode">Resolve TIFF fallback
+      <select id="exportResolveMode" name="export-resolve-mode"><option value="auto" selected>auto (unsupported bodies)</option><option value="always">always</option><option value="never">never</option></select>
+    </label>
+    <label><input id="exportXmp" name="export-xmp" type="checkbox"> also write XMP sidecars (darktable / Capture One)</label>
     <div id="exportEstimate" class="muted" role="status">estimating…</div>
     <h3>What's in this export?</h3>
     <pre id="exportDocs" class="docs"></pre>
-    <progress id="exportProgress" value="0" max="1" hidden></progress>
+    <progress id="exportProgress" value="0" max="1" hidden>0%</progress>
     <div id="exportStatus" role="status"></div>
-    <div class="row">
-      <button id="exportCancelBtn" type="button">Close</button>
-      <button id="exportStartBtn" type="button">Export</button>
-    </div>
-  </div>
+    <div class="row"><button id="exportStartBtn" type="button" class="primary">Export</button></div>
+  </section>
 </div>
 
-<div id="cheatSheet" class="modal" hidden role="dialog" aria-label="Keyboard shortcuts">
-  <div class="modalCard">
-    <h2>Keyboard shortcuts</h2>
+<div id="cheatSheet" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="cheatTitle">
+  <section class="modalCard">
+    <button id="cheatCloseBtn" class="modalClose" type="button">Close</button>
+    <header class="modalHeader"><h2 id="cheatTitle">Keyboard shortcuts</h2></header>
     <table>
-      <tr><td>1–5</td><td>rate photo</td></tr>
-      <tr><td>0 / X</td><td>reject photo</td></tr>
-      <tr><td>U</td><td>clear rating</td></tr>
-      <tr><td>← → ↑ ↓</td><td>move</td></tr>
-      <tr><td>G / L / C</td><td>grid / loupe / compare</td></tr>
-      <tr><td>Space</td><td>loupe (grid: toggle selection)</td></tr>
-      <tr><td>Shift+click / Shift+arrows</td><td>range-select photos</td></tr>
-      <tr><td>Ctrl+Shift+Z</td><td>redo</td></tr>
-      <tr><td>Z</td><td>100% zoom in loupe</td></tr>
-      <tr><td>A</td><td>toggle auto-advance</td></tr>
-      <tr><td>Ctrl+Z</td><td>undo</td></tr>
-      <tr><td>?</td><td>this sheet</td></tr>
+      <tr><td>1–5</td><td>rate photo</td></tr><tr><td>0 / X</td><td>reject photo</td></tr><tr><td>U</td><td>clear rating</td></tr>
+      <tr><td>← → ↑ ↓</td><td>move</td></tr><tr><td>G / L / C</td><td>grid / loupe / compare</td></tr>
+      <tr><td>Space</td><td>loupe (grid: toggle selection)</td></tr><tr><td>Shift+click / Shift+arrows</td><td>range-select photos</td></tr>
+      <tr><td>Ctrl+Shift+Z</td><td>redo</td></tr><tr><td>Z</td><td>100% zoom in loupe</td></tr>
+      <tr><td>A</td><td>toggle auto-advance</td></tr><tr><td>Ctrl+Z</td><td>undo</td></tr><tr><td>?</td><td>this sheet</td></tr>
     </table>
-    <button id="cheatCloseBtn" type="button">Close</button>
-  </div>
+  </section>
 </div>
 
 <script type="module" src="/static/js/app.js"></script>

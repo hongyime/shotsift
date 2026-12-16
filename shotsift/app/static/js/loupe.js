@@ -27,15 +27,19 @@ export function renderLoupe() {
   const hi = Math.min(list.length - 1, S.current + WINDOW);
   for (let i = lo; i <= hi; i++) {
     const p = list[i];
-    const t = el("img", null, i === S.current ? "current" : "");
-    t.alt = p.name + " thumbnail";
-    t.src = pidUrl(S.sessionId, p.pid, "thumb");
-    t.onerror = () => t.remove();
+    const t = el("button", null, "filmstripItem" + (i === S.current ? " current" : ""));
+    t.type = "button";
+    t.setAttribute("aria-label", `View ${p.name}`);
+    const thumb = el("img", null);
+    thumb.alt = p.name + " thumbnail";
+    thumb.src = pidUrl(S.sessionId, p.pid, "thumb");
+    thumb.onerror = () => t.remove();
     t.addEventListener("click", () => {
       S.current = i;
       window.dispatchEvent(new CustomEvent("shotsift:state"));
       renderLoupe();
     });
+    t.appendChild(thumb);
     strip.appendChild(t);
   }
   prefetchNeighbours([S.current - 3, S.current - 2, S.current - 1, S.current + 1, S.current + 2, S.current + 3]);
