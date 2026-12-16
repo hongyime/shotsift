@@ -9,6 +9,10 @@ Evidence: `node --check` all UI modules, `ruff check shotsift scripts tests`, `p
 this verification; one grid overflow bug (card width ignored `#gridScroll` padding) was fixed.
 Untracked `out/` and `samples/*.xmp` belong to Bryan and are untouched.
 
+**Vercel UI preview (2026-12-16):** static front end deployed at https://shotsift.vercel.app and
+https://shotsift.hong-yi.me (project `shotsift`, team theprawnvercel; CLI deploy of the static
+dir, UI only - culling/export still need the local FastAPI app).
+
 **Read order for v0.3:** `SPEC.md` (authoritative; T1–T24 done, improvements T25–T33 specced)
 -> `.agents/handoffs/2026-12-09-shotsift-v03-tickets.md` ->
 `.agents/handoffs/2026-12-09-v03-verification-backlog.md` (VG1–VG6 triage + T25–T33 order) ->

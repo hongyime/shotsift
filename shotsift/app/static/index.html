@@ -1,4 +1,4 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -29,7 +29,7 @@
   </div>
 </header>
 
-<div id="appFeedback" aria-label="Application messages">
+<div id="appFeedback">
   <div id="appStatus" class="feedback" role="status" aria-live="polite"></div>
   <div id="appError" class="feedback" role="alert"></div>
 </div>
@@ -40,7 +40,7 @@
   <p class="landingIntro">Cull straight off the SD card. Photos stay put until you press Finish; AI suggests, you decide.</p>
   <div class="landingGrid">
     <div class="panel">
-      <label class="field" for="eventName">Event name
+      <label class="field">Event name
         <input id="eventName" name="event-name" type="text" autocomplete="off" placeholder="e.g. SMU Patrons Day">
       </label>
       <div class="actionStack">
@@ -67,13 +67,13 @@
 
 <section id="toolbar" hidden aria-label="Photo controls">
   <div class="toolbarFields">
-    <label class="field" for="hintFilter">Filter by AI hint
+    <label class="field">Filter by AI hint
       <select id="hintFilter" name="hint-filter">
         <option value="">all</option><option>Best</option><option>Soft</option>
         <option>Blink</option><option>Dark</option><option>Bright</option>
       </select>
     </label>
-    <label class="field" for="sortSelect">Order
+    <label class="field">Order
       <select id="sortSelect" name="sort-order">
         <option value="capture">Capture order</option>
         <option value="keeper_asc">Worst first</option>
@@ -93,10 +93,10 @@
   </section>
 
   <section id="loupeView" hidden aria-label="Loupe view">
-    <div id="loupeMain"><img id="loupeImg" alt="Current photo preview"></div>
+    <div id="loupeMain"><img id="loupeImg" alt="Current photo preview" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></div>
     <div id="loupeMeta" class="muted"></div>
     <label><input id="autoAdvance" name="auto-advance" type="checkbox"> auto-advance (A)</label>
-    <div id="filmstrip" aria-label="Filmstrip"></div>
+    <div id="filmstrip" role="group" aria-label="Filmstrip"></div>
   </section>
 
   <section id="compareView" hidden aria-label="Compare burst">
@@ -122,7 +122,7 @@
     <button id="browseCancelBtn" class="modalClose" type="button">Close</button>
     <header class="modalHeader"><h2 id="browseTitle">Open a card folder</h2></header>
     <div id="browseRoots"></div>
-    <label class="field" for="browsePathInput">Path
+    <label class="field">Path
       <input id="browsePathInput" name="path" type="text" autocomplete="off" data-autofocus>
     </label>
     <button id="browseUpBtn" type="button">Up</button>
@@ -135,20 +135,20 @@
   <section class="modalCard">
     <button id="exportCancelBtn" class="modalClose" type="button">Close</button>
     <header class="modalHeader"><h2 id="exportTitle">Export keepers</h2></header>
-    <label class="field" for="exportDest">Destination folder
+    <label class="field">Destination folder
       <input id="exportDest" name="export-destination" type="text" autocomplete="off" placeholder="/path/to/exports" data-autofocus>
     </label>
     <button id="exportDestBrowseBtn" type="button">Browse</button>
-    <label class="field" for="exportEvent">Event name
+    <label class="field">Event name
       <input id="exportEvent" name="export-event" type="text" autocomplete="off">
     </label>
-    <label class="field" for="exportMinRating">Minimum rating
+    <label class="field">Minimum rating
       <select id="exportMinRating" name="export-min-rating"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select>
     </label>
-    <label class="field" for="exportKinds">Files
+    <label class="field">Files
       <select id="exportKinds" name="export-kinds"><option value="raw">RAW only</option><option value="jpeg">JPEG only</option><option value="both" selected>RAW + JPEG</option></select>
     </label>
-    <label class="field" for="exportResolveMode">Resolve TIFF fallback
+    <label class="field">Resolve TIFF fallback
       <select id="exportResolveMode" name="export-resolve-mode"><option value="auto" selected>auto (unsupported bodies)</option><option value="always">always</option><option value="never">never</option></select>
     </label>
     <label><input id="exportXmp" name="export-xmp" type="checkbox"> also write XMP sidecars (darktable / Capture One)</label>
@@ -166,11 +166,13 @@
     <button id="cheatCloseBtn" class="modalClose" type="button">Close</button>
     <header class="modalHeader"><h2 id="cheatTitle">Keyboard shortcuts</h2></header>
     <table>
+      <tbody>
       <tr><td>1–5</td><td>rate photo</td></tr><tr><td>0 / X</td><td>reject photo</td></tr><tr><td>U</td><td>clear rating</td></tr>
       <tr><td>← → ↑ ↓</td><td>move</td></tr><tr><td>G / L / C</td><td>grid / loupe / compare</td></tr>
       <tr><td>Space</td><td>loupe (grid: toggle selection)</td></tr><tr><td>Shift+click / Shift+arrows</td><td>range-select photos</td></tr>
       <tr><td>Ctrl+Shift+Z</td><td>redo</td></tr><tr><td>Z</td><td>100% zoom in loupe</td></tr>
       <tr><td>A</td><td>toggle auto-advance</td></tr><tr><td>Ctrl+Z</td><td>undo</td></tr><tr><td>?</td><td>this sheet</td></tr>
+      </tbody>
     </table>
   </section>
 </div>
