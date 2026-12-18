@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 import socket
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -15,15 +14,15 @@ import shotsift.cli as cli
 def test_v51_folder_is_url_quoted(monkeypatch, capsys):
     captured = {}
 
-    def fake_run(app, **kwargs):
-        captured.update(kwargs)
-        if "fd" in kwargs:
-            os.close(kwargs["fd"])
+    def fake_run(self, sockets=None):
+        captured["sockets"] = sockets
+        if sockets:
+            sockets[0].close()
 
-    monkeypatch.setattr("uvicorn.run", fake_run)
+    monkeypatch.setattr("uvicorn.Server.run", fake_run)
     rc = cli.main(["--no-browser", "--folder", "/media/My Card #1 & stuff"])
     assert rc == 0
-    assert "fd" in captured
+    assert captured["sockets"]
     line = capsys.readouterr().out.strip()
     url = line.split()[1]
     params = parse_qs(urlsplit(url).query)

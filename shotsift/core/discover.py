@@ -67,7 +67,7 @@ def discover(folder: str | Path) -> list[Photo]:
     def _pid_for(path: Path) -> str:
         # V28: stem-based pid stays stable when a pair loses its RAW or JPG half.
         rel = path.relative_to(root) if path.is_relative_to(root) else Path(path.name)
-        base = str(rel.with_suffix(""))
+        base = rel.with_suffix("").as_posix()  # pid is '/' separated on every OS
         pid, n = base, 2
         while pid in used_pids:
             pid = f"{base}#{n}"

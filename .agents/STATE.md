@@ -13,6 +13,8 @@ Untracked `out/` and `samples/*.xmp` belong to Bryan and are untouched.
 https://shotsift.hong-yi.me (project `shotsift`, team theprawnvercel; CLI deploy of the static
 dir, UI only - culling/export still need the local FastAPI app).
 
+**Windows CI fix (2026-12-18):** pre-existing windows-latest failures fixed: pids are now '/'-separated on every OS (discover.py) and the CLI hands the pre-bound socket to uvicorn.Server.run(sockets=...) instead of a Unix-only fd (cli.py); unit tests updated.
+
 **Read order for v0.3:** `SPEC.md` (authoritative; T1–T24 done, improvements T25–T33 specced)
 -> `.agents/handoffs/2026-12-09-shotsift-v03-tickets.md` ->
 `.agents/handoffs/2026-12-09-v03-verification-backlog.md` (VG1–VG6 triage + T25–T33 order) ->

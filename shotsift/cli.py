@@ -51,7 +51,8 @@ def main(argv: list[str] | None = None) -> int:
     print(f"ShotSift  {url}  (Ctrl+C to stop)", flush=True)
     if not args.no_browser:
         threading.Timer(0.6, lambda: webbrowser.open(url)).start()
-    uvicorn.run(app, fd=sock.fileno(), log_level="warning")
+    # sockets= keeps the pre-bound socket (no free-port race) and works on Windows too.
+    uvicorn.Server(uvicorn.Config(app, log_level="warning")).run(sockets=[sock])
     return 0
 
 

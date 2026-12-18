@@ -27,18 +27,16 @@ def test_cli_helpers_and_main(monkeypatch, tmp_path: Path):
 
     captured = {}
 
-    def fake_run(app, fd=None, log_level=None, **_kw):
-        captured.update(fd=fd, token=app.state.settings.token)
-        if fd is not None:
-            import os
-
-            os.close(fd)
+    def fake_run(self, sockets=None):
+        captured.update(sockets=sockets, token=self.config.app.state.settings.token)
+        if sockets:
+            sockets[0].close()
 
     import uvicorn
 
-    monkeypatch.setattr(uvicorn, "run", fake_run)
+    monkeypatch.setattr(uvicorn.Server, "run", fake_run)
     assert cli.main(["--no-browser", "--port", "0"]) == 0
-    assert captured["fd"] is not None and captured["token"]
+    assert captured["sockets"] and captured["token"]
 
 
 def test_main_module_imports():
