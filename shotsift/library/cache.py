@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import secrets
 import shutil
+import time
 from pathlib import Path
 
 from ..core.preview import preview_jpeg_bytes
@@ -43,8 +44,19 @@ class DerivativeCache:
         dest.parent.mkdir(parents=True, exist_ok=True)
         tmp = dest.with_name(f"{dest.name}.{secrets.token_hex(4)}.tmp")  # atomic publish (V37)
         tmp.write_bytes(data)
-        tmp.replace(dest)
-        return dest
+        for _ in range(20):
+            try:
+                tmp.replace(dest)
+                return dest
+            except PermissionError:
+                # Windows: replace fails while a reader has dest open; dest is already complete.
+                if dest.exists():
+                    break
+                time.sleep(0.05)
+        tmp.unlink(missing_ok=True)
+        if dest.exists():
+            return dest
+        raise OSError(f"could not publish {dest}")
 
     def stats(self) -> dict:
         out = {}

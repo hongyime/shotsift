@@ -14,3 +14,4 @@
 2026-12-16: Scope C front-end redesign verified independently: node --check, ruff, 104 unit/integration tests, e2e 7/7 in a real browser; fixed grid card-width overflow from #gridScroll padding; committed and pushed to main.
 2026-12-16: Static front-end preview deployed to Vercel project shotsift (shotsift.vercel.app + shotsift.hong-yi.me via Cloudflare wildcard); UI only, no backend. html-validate findings fixed (doctype case, redundant label for, aria-label misuse, img src, tbody); e2e 7/7 re-run green.
 2026-12-18: Windows CI was red on main since before the UI work (5 failures: backslash pids, Unix-only uvicorn fd handoff, os.close on socket fd in tests). Fixed pid normalization + socket handoff; Linux suite 104 pass; Windows verified via CI.
+2026-12-18: Cache publish retries on Windows PermissionError (readers hold dest open); leftover .tmp cleaned, existing complete dest reused.
