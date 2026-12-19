@@ -200,6 +200,8 @@ async function pollSession(sessionId) {
     if (s.status === "done" || s.status === "error") {
       $("progressWrap").hidden = s.status === "done";
       if (s.status === "error") { showError(`Session failed: ${s.error}`); return; }
+      document.body.classList.add("deck"); // deck chrome appears only after a finished scan
+      $("toolbar").hidden = false;
       await loadPhotos();
       showStatus(`Ready: ${S.photos.length} photos loaded.`);
       return;
@@ -216,7 +218,6 @@ async function startSession(folder) {
   S.sessionId = session.id;
   $("sessionLabel").textContent = folder;
   $("landing").hidden = true;
-  $("toolbar").hidden = false;
   await pollSession(session.id);
 }
 
@@ -233,7 +234,6 @@ async function refreshRecent() {
         S.sessionId = s.id;
         $("sessionLabel").textContent = s.folder;
         $("landing").hidden = true;
-        $("toolbar").hidden = false;
         await pollSession(s.id);
       });
       li.appendChild(b);

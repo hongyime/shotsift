@@ -15,3 +15,4 @@
 2026-12-16: Static front-end preview deployed to Vercel project shotsift (shotsift.vercel.app + shotsift.hong-yi.me via Cloudflare wildcard); UI only, no backend. html-validate findings fixed (doctype case, redundant label for, aria-label misuse, img src, tbody); e2e 7/7 re-run green.
 2026-12-18: Windows CI was red on main since before the UI work (5 failures: backslash pids, Unix-only uvicorn fd handoff, os.close on socket fd in tests). Fixed pid normalization + socket handoff; Linux suite 104 pass; Windows verified via CI.
 2026-12-18: Cache publish retries on Windows PermissionError (readers hold dest open); leftover .tmp cleaned, existing complete dest reused.
+2026-12-18: Deck redesign step 1: body.deck gates view nav, session actions and workspace until a scan completes; scan progress styled as transition panel; landing copy de-marketed. e2e 7/7.

@@ -43,8 +43,18 @@ button.danger { border-color: var(--danger); color: var(--danger); }
 .viewNav button[aria-pressed="true"] { border-color: var(--cyan); color: var(--cyan); }
 .primaryActions { justify-content: flex-end; }
 #appFeedback { display: grid; gap: 1px; }
-.feedback { min-height: 1.45em; padding: 0 var(--space-4); color: var(--muted); }
+.feedback { padding: 0 var(--space-4); color: var(--muted); }
+.feedback:not(:empty) { min-height: 1.45em; padding-block: var(--space-1); }
 #appError:not(:empty) { color: var(--danger); }
+
+/* Landing is the session gateway: deck chrome (views, session actions) appears only after a scan. */
+body:not(.deck) .viewNav,
+body:not(.deck) #acceptAiBtn,
+body:not(.deck) #finishBtn,
+body:not(.deck) #restoreBtn,
+body:not(.deck) #exportBtn,
+body:not(.deck) #historyBtn,
+body:not(.deck) #workspace { display: none; }
 
 #landing { width: min(100% - 2rem, 760px); margin: clamp(2rem, 8vh, 6rem) auto; }
 h1, h2, h3 { font-family: var(--font-display); line-height: 1.1; }
@@ -60,7 +70,10 @@ h2 { margin: 0; font-size: 1.4rem; font-weight: 500; }
 #recentList { display: grid; gap: var(--space-1); }
 #recentList button { width: 100%; text-align: left; }
 
-#progressWrap, #toolbar { padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--rule); }
+#progressWrap { display: grid; gap: var(--space-2); width: min(100% - 2rem, 34rem); margin: clamp(2rem, 12vh, 8rem) auto; padding: var(--space-4); border: 1px solid var(--rule); background: var(--surface); }
+#progressWrap[hidden] { display: none; }
+#progressWrap p { margin: 0; }
+#toolbar { padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--rule); }
 #toolbar { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: end; background: var(--surface); }
 .toolbarFields { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 progress { accent-color: var(--amber); }

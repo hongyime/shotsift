@@ -1,5 +1,7 @@
 # Current State
 
+**Deck redesign (2026-12-18, in progress):** step 1 committed - landing stays the session gateway; deck chrome (view switch, session actions, workspace) appears only after a scan completes; scan progress is a centered transition panel. Next: deck topology (rail / canvas / inspector / filmstrip).
+
 **Done, verified, committed (2026-12-16):** Scope C front-end redesign from
 `/home/bryan/.codex/attachments/3a3ba7dd-5ee7-4b48-a034-abd9ad2a85fe/approved-plan.md`
 (Codex implementation, independently verified here). Static front-end files only: API contracts,
