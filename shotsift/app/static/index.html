@@ -24,6 +24,10 @@
     <button id="finishBtn" type="button" class="danger quiet">Finish</button>
     <button id="restoreBtn" type="button" class="quiet">Restore rejects</button>
     <button id="exportBtn" type="button" class="primary">Export</button>
+    <button id="railToggle" type="button" aria-controls="rail" aria-expanded="true">Left rail</button>
+    <button id="inspectorToggle" type="button" aria-controls="inspector" aria-expanded="true">Inspector</button>
+    <button id="lightsOutToggle" type="button" aria-pressed="false">Lights out</button>
+    <button id="metadataOverlayToggle" type="button" aria-controls="metadataOverlay" aria-pressed="false" disabled>Metadata overlay</button>
     <button id="helpBtn" type="button" aria-label="Keyboard shortcuts">Help</button>
   </div>
 </header>
@@ -112,6 +116,7 @@
       <div id="compareRow"></div>
       <div id="compareMeta" class="muted"></div>
     </section>
+    <div id="metadataOverlay" hidden role="region" aria-label="Photo metadata overlay"></div>
   </div>
 
   <aside id="inspector" aria-label="Current photo">

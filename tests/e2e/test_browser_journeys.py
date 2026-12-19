@@ -417,6 +417,80 @@ def test_inspector_filmstrip_and_roving_focus_follow_grid(browser_page, server):
     assert page.locator(".card[tabindex='0']").count() == 1
 
 
+def test_t55_rails_collapse_accessibly_at_desktop_and_narrow(browser_page, server):
+    base, card = server
+    page = browser_page
+    try:
+        for width, height in ((1400, 900), (390, 844)):
+            page.set_viewport_size({"width": width, "height": height})
+            _open_card_via_picker(page, base, card)
+            for toggle, rail, descendant in (
+                ("#railToggle", "#rail", "#hintFilter"),
+                ("#inspectorToggle", "#inspector", "#loupeMeta"),
+            ):
+                assert page.get_attribute(toggle, "aria-expanded") == "true"
+                if rail == "#rail":
+                    page.locator(descendant).focus()
+                    page.evaluate("(id) => document.getElementById(id).click()", toggle[1:])
+                else:
+                    page.locator(toggle).focus()
+                    page.keyboard.press("Space")
+                assert page.get_attribute(toggle, "aria-expanded") == "false"
+                assert page.locator(rail).is_hidden()
+                assert page.evaluate("() => document.activeElement.id") == toggle[1:]
+                page.locator(toggle).focus()
+                page.keyboard.press("Enter")
+                assert page.get_attribute(toggle, "aria-expanded") == "true"
+                assert page.locator(rail).is_visible()
+            assert page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 1
+    finally:
+        page.set_viewport_size({"width": 1400, "height": 900})
+
+
+def test_t56_lights_out_preserves_canvas_and_controls(browser_page, server):
+    base, card = server
+    page = browser_page
+    _open_card_via_picker(page, base, card)
+    page.keyboard.press("l")
+    page.wait_for_selector("#loupeView:not([hidden])")
+    assert not page.evaluate("document.body.classList.contains('lights-out')")
+    page.locator("#lightsOutToggle").focus()
+    page.keyboard.press("Space")
+    assert page.get_attribute("#lightsOutToggle", "aria-pressed") == "true"
+    assert page.locator("#loupeImg").is_visible()
+    assert page.locator("#viewLoupeBtn").is_visible()
+    assert page.locator("#appStatus").is_visible()
+    page.keyboard.press("Enter")
+    assert page.get_attribute("#lightsOutToggle", "aria-pressed") == "false"
+
+
+def test_t57_metadata_overlay_follows_loupe_and_compare_focus(browser_page, server):
+    base, card = server
+    page = browser_page
+    _open_card_via_picker(page, base, card)
+    assert page.locator("#metadataOverlayToggle").is_disabled()
+    assert page.locator("#metadataOverlay").is_hidden()
+    page.keyboard.press("l")
+    page.wait_for_selector("#loupeView:not([hidden])")
+    assert page.locator("#metadataOverlayToggle").is_enabled()
+    page.locator("#metadataOverlayToggle").focus()
+    page.keyboard.press("Space")
+    assert page.locator("#metadataOverlay").is_visible()
+    before = page.text_content("#metadataOverlay")
+    assert before == page.text_content("#loupeMeta")
+    page.keyboard.press("ArrowRight")
+    page.wait_for_function("(text) => document.getElementById('metadataOverlay').textContent !== text", arg=before)
+    assert page.text_content("#metadataOverlay") == page.text_content("#loupeMeta")
+    page.keyboard.press("c")
+    page.wait_for_selector("#compareView:not([hidden])")
+    assert page.text_content("#metadataOverlay") == page.text_content("#loupeMeta")
+    page.keyboard.press("1")
+    page.wait_for_function("() => document.getElementById('metadataOverlay').textContent.includes('rating ★')")
+    page.keyboard.press("g")
+    assert page.locator("#metadataOverlay").is_hidden()
+    assert page.locator("#metadataOverlayToggle").is_disabled()
+
+
 def test_safety_sheet_preflight_finish_then_restore(browser_page, server, tmp_path):
     base, _shared = server
     page = browser_page

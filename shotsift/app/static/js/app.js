@@ -74,8 +74,33 @@ const FILMSTRIP_WINDOW = 30; // V31: at most 61 thumbnails regardless of photo c
 function renderCurrent() {
   const photo = focusedPhoto();
   const list = visiblePhotos();
+  const line = photo ? photoLine(photo) : "";
   $("positionLabel").textContent = list.length ? `${focusIndex() + 1} / ${list.length}` : "";
-  $("loupeMeta").textContent = photo ? photoLine(photo) : "";
+  $("loupeMeta").textContent = line;
+  const overlayToggle = $("metadataOverlayToggle");
+  const available = Boolean(photo) && ["loupe", "compare"].includes(S.view);
+  if (!available) overlayToggle.setAttribute("aria-pressed", "false");
+  overlayToggle.disabled = !available;
+  const overlay = $("metadataOverlay");
+  const visible = available && overlayToggle.getAttribute("aria-pressed") === "true";
+  overlay.hidden = !visible;
+  overlay.textContent = visible ? line : "";
+}
+
+function toggleRail(panelId, toggleId) {
+  const panel = $(panelId);
+  const toggle = $(toggleId);
+  const expanded = panel.hidden;
+  if (!expanded && panel.contains(document.activeElement)) toggle.focus();
+  panel.hidden = !expanded;
+  toggle.setAttribute("aria-expanded", String(expanded));
+  document.body.classList.toggle(`${panelId}-collapsed`, !expanded);
+}
+
+function keepNativeButtonKeys(id) {
+  $(id).addEventListener("keydown", (event) => {
+    if (event.key === " " || event.key === "Enter") event.stopPropagation();
+  });
 }
 
 function renderFilmstrip() {
@@ -396,6 +421,21 @@ function init() {
   $("viewLoupeBtn").addEventListener("click", () => setView("loupe"));
   $("viewCompareBtn").addEventListener("click", () => setView("compare"));
   $("exportBtn").addEventListener("click", () => openExportPanel());
+  for (const id of ["railToggle", "inspectorToggle", "lightsOutToggle", "metadataOverlayToggle"]) {
+    keepNativeButtonKeys(id);
+  }
+  $("railToggle").addEventListener("click", () => toggleRail("rail", "railToggle"));
+  $("inspectorToggle").addEventListener("click", () => toggleRail("inspector", "inspectorToggle"));
+  $("lightsOutToggle").addEventListener("click", () => {
+    const on = !document.body.classList.contains("lights-out");
+    document.body.classList.toggle("lights-out", on);
+    $("lightsOutToggle").setAttribute("aria-pressed", String(on));
+  });
+  $("metadataOverlayToggle").addEventListener("click", () => {
+    const toggle = $("metadataOverlayToggle");
+    toggle.setAttribute("aria-pressed", String(toggle.getAttribute("aria-pressed") !== "true"));
+    renderCurrent();
+  });
   $("helpBtn").addEventListener("click", () => openModal("cheatSheet"));
   $("cheatCloseBtn").addEventListener("click", () => closeModal("cheatSheet"));
   window.addEventListener("shotsift:loupe", () => setView("loupe"));

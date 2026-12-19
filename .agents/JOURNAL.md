@@ -23,3 +23,4 @@
 2026-12-18: Step 4: opaque safety sheet for Finish/Restore (preflight counts + facts, result + direct Restore, unchanged API), export estimate styling aligned, duplicate #historyBtn removed, unique-id markup test, safety e2e on an isolated card. e2e 12/12 x2, pytest 106, integration safety 7.
 2026-12-19: Specced T54–T61 as a docs-only release tranche: screenshot-led deck polish, accessible presentation controls, an evidence-gated deferred palette, isolated static demo, Windows smoke, and an independent local-first release gate; no product or deployment action was taken.
 2026-12-19: Kept T59 as a separate static CSS study so any future preview cannot couple to the local app, customer imagery, or local-card actions.
+- 2026-12-19: Kept T55–T57 as client-only presentation state and reused the shared focus renderer so accessibility controls cannot introduce API, persistence, or duplicate metadata paths.
