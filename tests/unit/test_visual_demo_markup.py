@@ -5,7 +5,6 @@ from __future__ import annotations
 from html.parser import HTMLParser
 from pathlib import Path
 
-
 DEMO = Path(__file__).resolve().parents[2] / "demo"
 INDEX = DEMO / "index.html"
 STYLES = DEMO / "demo.css"
@@ -57,15 +56,11 @@ def test_visual_demo_has_no_interactive_or_remote_surface():
         "video",
     }
     assert all(name not in {"src", "action", "method"} for name, _ in parser.attributes)
-    assert [(name, value) for name, value in parser.attributes if name == "href"] == [
-        ("href", "demo.css")
-    ]
+    assert [(name, value) for name, value in parser.attributes if name == "href"] == [("href", "demo.css")]
 
 
 def test_visual_demo_has_no_local_app_or_data_references():
-    demo_text = "\n".join(
-        (INDEX.read_text(encoding="utf-8"), STYLES.read_text(encoding="utf-8"))
-    ).lower()
+    demo_text = "\n".join((INDEX.read_text(encoding="utf-8"), STYLES.read_text(encoding="utf-8"))).lower()
 
     for forbidden in (
         "/api",

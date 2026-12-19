@@ -25,3 +25,4 @@
 2026-12-19: Kept T59 as a separate static CSS study so any future preview cannot couple to the local app, customer imagery, or local-card actions.
 - 2026-12-19: Kept T55–T57 as client-only presentation state and reused the shared focus renderer so accessibility controls cannot introduce API, persistence, or duplicate metadata paths.
 - 2026-12-19: T54 keeps the deck inside the viewport; narrow sessions default only the accessible left rail closed and compact controls, while desktop rails remain expanded, to preserve usable canvas and filmstrip without API or C6 changes.
+- 2026-12-19: Let Ruff own the visual-demo test import and formatter layout so the release I001 repair changes no test behavior.

@@ -1,5 +1,11 @@
 # Current State
 
+**Release lint repair (2026-12-19):** Ruff's import sorter and formatter repaired
+the sole I001 in `tests/unit/test_visual_demo_markup.py`, without changing test
+behavior. `ruff check shotsift scripts tests`, formatter check, every UI-module
+`node --check`, and full pytest passed (110 passed; known SQLite ResourceWarnings
+only). No deploy. Next: push the authorized fix commit and monitor its GitHub CI.
+
 **T54 completed and lead-audited (2026-12-19):** The deck is viewport-bounded;
 narrow sessions compact top controls and default the accessible left rail closed while
 desktop rails remain expanded. T54 browser assertions now bound desktop/narrow canvas
