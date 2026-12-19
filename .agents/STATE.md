@@ -1,5 +1,7 @@
 # Current State
 
+**Release specification (2026-12-19):** T54–T61 now plan the post-deck visual hill-climb, accessible rail collapse, presentation modes, deferred command-palette gate, isolated static demo, Windows temporary-clone smoke, and independent release gate. Docs only: no UI/app/test edits, push, or deploy occurred. Next implementation must follow the ticket traces and keep V4/V8/V31/V38/C6 intact.
+
 **Deck redesign (2026-12-18, in progress):** step 1 - landing stays the session gateway; deck chrome (view switch, session actions, workspace) appears only after a scan completes; scan progress is a centered transition panel. Review fix: every scan resets to the transition state (body.deck removed, toolbar hidden), a scan error restores the landing with the error visible, and `#toolbar[hidden]` is explicit in CSS. e2e 9/9 x3 (2 new state-transition assertions; the scan-error one waits on the #appError observable first, no race). Step 2: deck topology - left rail (session/filter/order/history), central Grid/Loupe/Compare
 canvas, right inspector (moved `#loupeMeta`), bottom filmstrip dock; responsive reflow at 1100/820px,
 no horizontal overflow at 390px. Step 3: shared focus renderer feeds inspector + one bounded
