@@ -92,9 +92,18 @@ function toggleRail(panelId, toggleId) {
   const toggle = $(toggleId);
   const expanded = panel.hidden;
   if (!expanded && panel.contains(document.activeElement)) toggle.focus();
-  panel.hidden = !expanded;
-  toggle.setAttribute("aria-expanded", String(expanded));
+  setRailExpanded(panelId, toggleId, expanded);
+}
+
+function setRailExpanded(panelId, toggleId, expanded) {
+  $(panelId).hidden = !expanded;
+  $(toggleId).setAttribute("aria-expanded", String(expanded));
   document.body.classList.toggle(`${panelId}-collapsed`, !expanded);
+}
+
+function resetDeckRails() {
+  setRailExpanded("rail", "railToggle", !window.matchMedia("(max-width: 820px)").matches);
+  setRailExpanded("inspector", "inspectorToggle", true);
 }
 
 function keepNativeButtonKeys(id) {
@@ -368,6 +377,7 @@ async function pollSession(sessionId) {
         return;
       }
       document.body.classList.add("deck"); // deck chrome appears only after a finished scan
+      resetDeckRails();
       $("toolbar").hidden = false;
       await loadPhotos();
       showStatus(`Ready: ${S.photos.length} photos loaded.`);

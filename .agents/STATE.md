@@ -1,5 +1,14 @@
 # Current State
 
+**T54 completed and lead-audited (2026-12-19):** The deck is viewport-bounded;
+narrow sessions compact top controls and default the accessible left rail closed while
+desktop rails remain expanded. T54 browser assertions now bound desktop/narrow canvas
+and filmstrip geometry plus vertical/horizontal overflow; T55 covers the narrow
+closed-by-default rail before its existing keyboard path. `node --check`, markup 3/3,
+focused T54–T57 e2e 4/4, and all browser journeys 15/15 passed. No API, persistence,
+palette, dependency, or user-file changes; temporary repro material was removed. Next:
+T60/T61 only if separately assigned. Waiting on Bryan: any later release/deploy decision.
+
 **T55–T57 complete (2026-12-19):** Added client-only, deck-gated presentation controls: accessible left-rail/inspector collapse with focus restoration, default-off Lights Out chrome dimming, and a default-off Loupe/Compare metadata overlay derived from the shared focus renderer. No API, persistence, C6 mapping, backend, dependency, or T58 palette change. Markup checks 3/3 and focused browser journeys T55–T57 3/3 passed; no push or deploy. Next: only T54/T60/T61 work if separately assigned; T58 remains deferred. Waiting on Bryan: any later release/deploy decision.
 
 **T59 complete (2026-12-19):** Added a separately addressable, dependency-free `demo/` visual study with visible/accessible “Visual demo — non-functional” copy and CSS-only abstract tiles. It has no scripts, controls, local-app coupling, customer imagery, or network/data references; `tests/unit/test_visual_demo_markup.py` locks those V40 boundaries (3 passed). Demo files remain outside `/static/`; no push or deploy occurred. Next implementation must follow the T54–T61 traces and keep V4/V8/V31/V38/C6 intact.

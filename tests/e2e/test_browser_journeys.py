@@ -338,11 +338,11 @@ def test_scan_error_restores_landing(browser_page, server):
         page.unroute(pattern)
 
 
-def test_landing_has_no_deck_shell_and_loaded_session_has_one(browser_page, server):
+def test_t54_deck_geometry_stays_inside_desktop_and_narrow_viewports(browser_page, server):
     base, card = server
     page = browser_page
-    page.set_viewport_size({"width": 1400, "height": 900})
     try:
+        page.set_viewport_size({"width": 1400, "height": 900})
         page.goto(f"{base}/?t={TOKEN}")
         for sel in ("#workspace", "#rail", "#inspector", "#filmstripDock"):
             assert page.locator(sel).is_hidden(), sel
@@ -352,15 +352,32 @@ def test_landing_has_no_deck_shell_and_loaded_session_has_one(browser_page, serv
         for sel in ("#workspace", "#rail", "#inspector", "#filmstripDock", "#canvas"):
             assert page.locator(sel).is_visible(), sel
         assert page.locator("#landing").is_hidden()
+        desktop = page.evaluate(
+            """() => Object.fromEntries(["canvas", "filmstripDock"].map((id) => {
+                const box = document.getElementById(id).getBoundingClientRect();
+                return [id, { bottom: box.bottom, height: box.height }];
+            }))"""
+        )
+        assert desktop["canvas"]["height"] >= 400
+        assert desktop["filmstripDock"]["bottom"] <= 901
+        assert page.evaluate("document.documentElement.scrollHeight <= innerHeight + 1")
 
         page.set_viewport_size({"width": 390, "height": 844})
-        page.wait_for_timeout(300)
-        overflow = page.evaluate(
-            "document.documentElement.scrollWidth - document.documentElement.clientWidth"
+        _open_card_via_picker(page, base, card)
+        narrow = page.evaluate(
+            """() => Object.fromEntries(["topbar", "canvas", "filmstripDock"].map((id) => {
+                const box = document.getElementById(id).getBoundingClientRect();
+                return [id, { bottom: box.bottom, height: box.height }];
+            }))"""
         )
-        assert overflow <= 1
-        assert page.locator("#rail").is_visible()
+        assert page.get_attribute("#railToggle", "aria-expanded") == "false"
+        assert page.locator("#rail").is_hidden()
         assert page.locator("#inspector").is_visible()
+        assert narrow["topbar"]["height"] <= 430
+        assert narrow["canvas"]["height"] >= 170
+        assert narrow["filmstripDock"]["bottom"] <= 845
+        assert page.evaluate("document.documentElement.scrollHeight <= innerHeight + 1")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     finally:
         page.set_viewport_size({"width": 1400, "height": 900})
 
@@ -428,6 +445,11 @@ def test_t55_rails_collapse_accessibly_at_desktop_and_narrow(browser_page, serve
                 ("#railToggle", "#rail", "#hintFilter"),
                 ("#inspectorToggle", "#inspector", "#loupeMeta"),
             ):
+                if width == 390 and rail == "#rail":
+                    assert page.get_attribute(toggle, "aria-expanded") == "false"
+                    assert page.locator(rail).is_hidden()
+                    page.locator(toggle).focus()
+                    page.keyboard.press("Enter")
                 assert page.get_attribute(toggle, "aria-expanded") == "true"
                 if rail == "#rail":
                     page.locator(descendant).focus()
