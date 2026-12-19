@@ -324,9 +324,13 @@ def test_scan_error_restores_landing(browser_page, server):
     )
     try:
         _browse_to(page, card.parent)
-        page.wait_for_selector("#landing:not([hidden])", timeout=30_000)
+        # Wait for the error observable first: landing is visible before _browse_to's async work runs.
+        page.wait_for_function(
+            "() => document.getElementById('appError').textContent.includes('boom')",
+            timeout=30_000,
+        )
+        assert page.locator("#landing").is_visible()
         assert not page.evaluate("document.body.classList.contains('deck')")
         assert page.locator("#toolbar").is_hidden()
-        assert "boom" in (page.text_content("#appError") or "")
     finally:
         page.unroute(pattern)

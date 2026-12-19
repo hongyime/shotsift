@@ -17,3 +17,4 @@
 2026-12-18: Cache publish retries on Windows PermissionError (readers hold dest open); leftover .tmp cleaned, existing complete dest reused.
 2026-12-18: Deck redesign step 1: body.deck gates view nav, session actions and workspace until a scan completes; scan progress styled as transition panel; landing copy de-marketed. e2e 7/7.
 2026-12-18: Deck redesign step 1 review fix: scan start resets deck state (body.deck removed, toolbar hidden), scan error returns to landing with visible error, explicit #toolbar[hidden] CSS; e2e 9/9.
+2026-12-18: e2e scan-error test now waits for #appError text before asserting landing/deck/toolbar, removing the race; focused file 9/9 on three consecutive runs.

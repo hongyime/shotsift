@@ -1,6 +1,6 @@
 # Current State
 
-**Deck redesign (2026-12-18, in progress):** step 1 - landing stays the session gateway; deck chrome (view switch, session actions, workspace) appears only after a scan completes; scan progress is a centered transition panel. Review fix: every scan resets to the transition state (body.deck removed, toolbar hidden), a scan error restores the landing with the error visible, and `#toolbar[hidden]` is explicit in CSS. e2e 9/9 (2 new state-transition assertions). Next: deck topology (rail / canvas / inspector / filmstrip).
+**Deck redesign (2026-12-18, in progress):** step 1 - landing stays the session gateway; deck chrome (view switch, session actions, workspace) appears only after a scan completes; scan progress is a centered transition panel. Review fix: every scan resets to the transition state (body.deck removed, toolbar hidden), a scan error restores the landing with the error visible, and `#toolbar[hidden]` is explicit in CSS. e2e 9/9 x3 (2 new state-transition assertions; the scan-error one waits on the #appError observable first, no race). Next: deck topology (rail / canvas / inspector / filmstrip).
 
 **Done, verified, committed (2026-12-16):** Scope C front-end redesign from
 `/home/bryan/.codex/attachments/3a3ba7dd-5ee7-4b48-a034-abd9ad2a85fe/approved-plan.md`
