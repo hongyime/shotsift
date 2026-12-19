@@ -263,3 +263,70 @@ def test_v31_loupe_filmstrip_is_windowed(browser_page, server):
     page.wait_for_timeout(300)
     count = page.locator("#filmstrip img").count()
     assert 0 < count <= 61  # V31: windowed around current, not one thumb per photo
+
+
+def _browse_to(page, path: Path):
+    page.click("#openFolderBtn")
+    page.wait_for_selector("#browseModal:not([hidden])")
+    page.evaluate(
+        """(path) => {
+          const input = document.getElementById('browsePathInput');
+          input.value = path;
+          input.dispatchEvent(new Event('change', {bubbles: true}));
+        }""",
+        str(path),
+    )
+    page.click("#browseOpenBtn")
+
+
+def test_second_scan_hides_deck_chrome_first(browser_page, server):
+    base, card = server
+    page = browser_page
+    _open_card_via_picker(page, base, card)
+    assert page.evaluate("document.body.classList.contains('deck')")
+    page.evaluate(
+        """() => {
+          window.__scanStates = [];
+          const pw = document.getElementById('progressWrap');
+          const toolbar = document.getElementById('toolbar');
+          new MutationObserver(() => {
+            if (!pw.hidden) {
+              window.__scanStates.push({
+                deck: document.body.classList.contains('deck'),
+                toolbarHidden: toolbar.hidden,
+              });
+            }
+          }).observe(document.body, {attributes: true, subtree: true, attributeFilter: ['class', 'hidden']});
+        }"""
+    )
+    _browse_to(page, card.parent)
+    page.wait_for_function("() => (window.__scanStates || []).length > 0", timeout=30_000)
+    page.wait_for_function(
+        "() => document.body.classList.contains('deck') && document.getElementById('progressWrap').hidden",
+        timeout=60_000,
+    )
+    states = page.evaluate("window.__scanStates")
+    assert states and all((not s["deck"]) and s["toolbarHidden"] for s in states)
+
+
+def test_scan_error_restores_landing(browser_page, server):
+    base, card = server
+    page = browser_page
+    page.goto(f"{base}/?t={TOKEN}")
+    pattern = "**/api/sessions/*"
+    page.route(
+        pattern,
+        lambda route: route.fulfill(
+            status=200,
+            content_type="application/json",
+            body='{"status":"error","error":"boom","phase":"scan","done":0,"total":0}',
+        ),
+    )
+    try:
+        _browse_to(page, card.parent)
+        page.wait_for_selector("#landing:not([hidden])", timeout=30_000)
+        assert not page.evaluate("document.body.classList.contains('deck')")
+        assert page.locator("#toolbar").is_hidden()
+        assert "boom" in (page.text_content("#appError") or "")
+    finally:
+        page.unroute(pattern)

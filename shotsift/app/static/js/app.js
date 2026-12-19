@@ -190,6 +190,8 @@ async function loadPhotos() {
 }
 
 async function pollSession(sessionId) {
+  document.body.classList.remove("deck"); // every scan starts from the transition state
+  $("toolbar").hidden = true;
   $("progressWrap").hidden = false;
   for (;;) {
     const s = await api(`/api/sessions/${sessionId}`);
@@ -199,7 +201,12 @@ async function pollSession(sessionId) {
     $("progressBar").value = s.total ? s.done / s.total : 0;
     if (s.status === "done" || s.status === "error") {
       $("progressWrap").hidden = s.status === "done";
-      if (s.status === "error") { showError(`Session failed: ${s.error}`); return; }
+      if (s.status === "error") {
+        $("progressWrap").hidden = true;
+        $("landing").hidden = false; // recover to the session gateway, error stays visible
+        showError(`Session failed: ${s.error}`);
+        return;
+      }
       document.body.classList.add("deck"); // deck chrome appears only after a finished scan
       $("toolbar").hidden = false;
       await loadPhotos();

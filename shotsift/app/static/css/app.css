@@ -75,6 +75,7 @@ h2 { margin: 0; font-size: 1.4rem; font-weight: 500; }
 #progressWrap p { margin: 0; }
 #toolbar { padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--rule); }
 #toolbar { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: end; background: var(--surface); }
+#toolbar[hidden] { display: none; }
 .toolbarFields { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 progress { accent-color: var(--amber); }
 #progressBar { width: min(100%, 30rem); }

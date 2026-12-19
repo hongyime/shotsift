@@ -16,3 +16,4 @@
 2026-12-18: Windows CI was red on main since before the UI work (5 failures: backslash pids, Unix-only uvicorn fd handoff, os.close on socket fd in tests). Fixed pid normalization + socket handoff; Linux suite 104 pass; Windows verified via CI.
 2026-12-18: Cache publish retries on Windows PermissionError (readers hold dest open); leftover .tmp cleaned, existing complete dest reused.
 2026-12-18: Deck redesign step 1: body.deck gates view nav, session actions and workspace until a scan completes; scan progress styled as transition panel; landing copy de-marketed. e2e 7/7.
+2026-12-18: Deck redesign step 1 review fix: scan start resets deck state (body.deck removed, toolbar hidden), scan error returns to landing with visible error, explicit #toolbar[hidden] CSS; e2e 9/9.
