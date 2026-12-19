@@ -4,7 +4,12 @@
 canvas, right inspector (moved `#loupeMeta`), bottom filmstrip dock; responsive reflow at 1100/820px,
 no horizontal overflow at 390px. Step 3: shared focus renderer feeds inspector + one bounded
 filmstrip in every view; grid cards use roving tabindex (one tab stop); compare highlight drives
-the same inspector. e2e 11/11. Next: safety sheet and export alignment (Step 4).
+the same inspector. e2e 11/11. Step 4: Finish/Restore go through one opaque, accessible safety sheet with
+state-derived preflight (rejected/moved counts, pairs together, `_rejected/` destination,
+reversible, no deletion), returned result + direct Restore, same API calls and semantics;
+export estimate styling aligned; duplicate `#historyBtn` removed (single control in rail)
+with a unique-id markup test; safety e2e isolated on a throwaway card. e2e 12/12 x2,
+pytest 106, integration safety 7. Redesign steps 1-4 done; pending Bryan's deployment vet.
 
 **Done, verified, committed (2026-12-16):** Scope C front-end redesign from
 `/home/bryan/.codex/attachments/3a3ba7dd-5ee7-4b48-a034-abd9ad2a85fe/approved-plan.md`

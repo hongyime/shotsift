@@ -133,6 +133,15 @@ body.deck #workspace { flex: 1; min-height: 0; display: grid; grid-template-colu
 .browserEntry { width: 100%; border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; background: transparent; text-align: left; }
 .docs { max-height: 200px; overflow: auto; padding: var(--space-2); background: #12100e; color: var(--muted); font-size: .8rem; white-space: pre-wrap; }
 .row { justify-content: flex-end; margin-top: var(--space-4); }
+button.quiet { background: transparent; border-color: transparent; }
+button.quiet:hover:not(:disabled) { border-color: var(--rule); background: var(--surface-raised); }
+button.quiet.danger { color: var(--danger); }
+#safetyBody { display: grid; gap: var(--space-2); }
+#safetyBody p { margin: 0; }
+#safetyStatus { padding: var(--space-2) 0; overflow-wrap: anywhere; }
+#safetyStatus:empty { padding: 0; }
+#exportEstimate { padding: var(--space-2); border: 1px solid var(--rule); background: var(--surface-raised); color: var(--muted); }
+#exportStatus { min-height: 1.2em; overflow-wrap: anywhere; }
 
 @media (max-width: 1100px) {
   body.deck #workspace { grid-template-columns: 13rem minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto auto; }

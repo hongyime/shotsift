@@ -103,6 +103,8 @@ def _open_card_via_picker(page, base, card: Path):
         str(card.parent),
     )
     page.click("#browseOpenBtn")
+    page.wait_for_function("() => document.body.classList.contains('deck')", timeout=60_000)
+    page.keyboard.press("g")  # a resumed session may reopen in Loupe/Compare
     page.wait_for_selector(".card", timeout=60_000)
 
 
@@ -413,3 +415,47 @@ def test_inspector_filmstrip_and_roving_focus_follow_grid(browser_page, server):
     page.wait_for_timeout(150)
     assert focused_name() in (page.text_content("#loupeMeta") or "")
     assert page.locator(".card[tabindex='0']").count() == 1
+
+
+def test_safety_sheet_preflight_finish_then_restore(browser_page, server, tmp_path):
+    base, _shared = server
+    page = browser_page
+    # Finish/Restore moves source files: use a throwaway card so runs never depend on
+    # a previous run having restored the shared fixture.
+    card = tmp_path / "100SAFETY"
+    for i in range(5):
+        make_jpeg(card / f"SAFE_{i:04d}.JPG", color=(60 + i * 20, 120, 160), texture=True)
+    _open_card_via_picker(page, base, card)
+    page.locator(".card").first.click()
+    page.keyboard.press("x")
+    page.wait_for_function("() => document.querySelectorAll('.card.rejected').length >= 1", timeout=15_000)
+    page.keyboard.press("ArrowRight")
+    page.keyboard.press("x")
+    page.wait_for_function("() => document.querySelectorAll('.card.rejected').length >= 2", timeout=15_000)
+
+    page.click("#finishBtn")
+    page.wait_for_selector("#safetySheet:not([hidden])")
+    body = page.text_content("#safetyBody") or ""
+    assert "2 rejected photo(s)" in body
+    assert "_rejected/" in body
+    assert "Restore" in body
+
+    page.click("#safetyConfirmBtn")
+    page.wait_for_function(
+        "() => document.getElementById('safetyStatus').textContent.includes('Finished: moved')",
+        timeout=30_000,
+    )
+    assert page.locator("#safetyRestoreBtn").is_visible()
+
+    page.click("#safetyRestoreBtn")
+    page.wait_for_function(
+        "() => document.getElementById('safetyTitle').textContent === 'Restore rejects'",
+        timeout=10_000,
+    )
+    assert "photo(s)" in (page.text_content("#safetyBody") or "")
+
+    page.click("#safetyConfirmBtn")
+    page.wait_for_function(
+        "() => document.getElementById('safetyStatus').textContent.includes('Restored')",
+        timeout=30_000,
+    )

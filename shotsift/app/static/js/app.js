@@ -185,6 +185,76 @@ async function refreshCacheStats() {
   } catch { target.textContent = "cache: unavailable"; }
 }
 
+let safetyMode = "finish";
+
+function safetyCounts() {
+  return {
+    rejected: S.photos.filter((p) => p.rejected && !p.moved).length,
+    moved: S.photos.filter((p) => p.moved).length,
+  };
+}
+
+function renderSafety() {
+  const { rejected, moved } = safetyCounts();
+  const body = $("safetyBody");
+  body.replaceChildren();
+  const confirm = $("safetyConfirmBtn");
+  confirm.hidden = false;
+  $("safetyRestoreBtn").hidden = true;
+  if (safetyMode === "finish") {
+    $("safetyTitle").textContent = "Finish session";
+    body.appendChild(el("p", `${rejected} rejected photo(s) will move into _rejected/ beside the originals.`));
+    body.appendChild(el("p", "RAW+JPEG pairs move together. Nothing is deleted, and Restore moves them back.", "muted"));
+    confirm.textContent = `Move ${rejected} rejected photo(s)`;
+    confirm.disabled = rejected === 0;
+  } else {
+    $("safetyTitle").textContent = "Restore rejects";
+    body.appendChild(el("p", `${moved} photo(s) currently in _rejected/ will move back beside the originals.`));
+    confirm.textContent = `Restore ${moved} photo(s)`;
+    confirm.disabled = moved === 0;
+  }
+}
+
+function openSafety(mode) {
+  safetyMode = mode;
+  $("safetyStatus").textContent = "";
+  renderSafety();
+  openModal("safetySheet");
+}
+
+async function runSafety() {
+  if (!S.sessionId) return;
+  const btn = $("safetyConfirmBtn");
+  btn.disabled = true; // V30: the server also 409s a concurrent Finish
+  try {
+    if (safetyMode === "finish") {
+      const result = await api(`/api/sessions/${S.sessionId}/finish`, { method: "POST", body: "{}" });
+      await loadPhotos();
+      $("safetyStatus").textContent = `Finished: moved ${result.moved_files} file(s).${result.errors?.length ? ` ${result.errors.length} missing file(s) — see History.` : ""}`;
+      $("safetyBody").replaceChildren(
+        el("p", `Moved ${result.moved_files} file(s) into _rejected/.`),
+        el("p", result.errors?.length ? `${result.errors.length} file(s) could not be moved.` : "Nothing was deleted.", "muted"),
+      );
+      btn.hidden = true;
+      $("safetyRestoreBtn").hidden = !(result.moved_files > 0 || safetyCounts().moved > 0);
+    } else {
+      const result = await api(`/api/sessions/${S.sessionId}/restore`, { method: "POST", body: "{}" });
+      await loadPhotos();
+      $("safetyStatus").textContent = `Restored ${result.restored_files} file(s).${result.errors?.length ? ` ${result.errors.length} file(s) missing from _rejected/.` : ""}`;
+      $("safetyBody").replaceChildren(
+        el("p", `Restored ${result.restored_files} file(s) beside the originals.`),
+        el("p", result.errors?.length ? `${result.errors.length} file(s) were missing from _rejected/.` : "Everything moved back.", "muted"),
+      );
+      btn.hidden = true;
+      $("safetyRestoreBtn").hidden = true;
+    }
+  } catch (e) {
+    showError(e.message);
+    $("safetyStatus").textContent = e.message;
+    btn.disabled = false;
+  }
+}
+
 function extendSelection(delta) {
   if (S.anchorIndex == null) S.anchorIndex = S.current;
   move(delta);
@@ -315,7 +385,7 @@ async function refreshRecent() {
 }
 
 function init() {
-  for (const id of ["browseModal", "exportModal", "historyPanel", "cheatSheet"]) initModal(id);
+  for (const id of ["browseModal", "exportModal", "historyPanel", "cheatSheet", "safetySheet"]) initModal(id);
   initBrowse();
   initGrid();
   initExport();
@@ -373,28 +443,11 @@ function init() {
       showStatus(`Applied ${picks} AI pick(s).`);
     } catch (err) { showError(err.message); }
   });
-  $("finishBtn").addEventListener("click", async () => {
-    if (!S.sessionId) return;
-    const rejected = S.photos.filter((p) => p.rejected && !p.moved).length;
-    if (!window.confirm(`Move ${rejected} rejected photo(s) (both halves of pairs) into _rejected/ beside the originals? Nothing is deleted; Restore reverses this.`)) return;
-    const btn = $("finishBtn");
-    btn.disabled = true; // V30: server also 409s a concurrent Finish
-    try {
-      const result = await api(`/api/sessions/${S.sessionId}/finish`, { method: "POST", body: "{}" });
-      await loadPhotos();
-      showStatus(`Finished: moved ${result.moved_files} file(s).${result.errors?.length ? ` ${result.errors.length} missing file(s) — see History.` : ""}`);
-    } catch (e) { showError(e.message); } finally { btn.disabled = false; }
-  });
-  $("restoreBtn").addEventListener("click", async () => {
-    if (!S.sessionId) return;
-    const btn = $("restoreBtn");
-    btn.disabled = true;
-    try {
-      const result = await api(`/api/sessions/${S.sessionId}/restore`, { method: "POST", body: "{}" });
-      await loadPhotos();
-      showStatus(`Restored ${result.restored_files} file(s).${result.errors?.length ? ` ${result.errors.length} file(s) missing from _rejected/.` : ""}`);
-    } catch (e) { showError(e.message); } finally { btn.disabled = false; }
-  });
+  $("finishBtn").addEventListener("click", () => openSafety("finish"));
+  $("restoreBtn").addEventListener("click", () => openSafety("restore"));
+  $("safetyCloseBtn").addEventListener("click", () => closeModal("safetySheet"));
+  $("safetyConfirmBtn").addEventListener("click", () => runSafety().catch((e) => showError(e.message)));
+  $("safetyRestoreBtn").addEventListener("click", () => openSafety("restore"));
 
   installKeys((e) => {
     if (e.key === "Escape") {
