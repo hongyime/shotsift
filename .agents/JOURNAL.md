@@ -22,3 +22,4 @@
 2026-12-18: Active-culling affordances: shared focus renderer (inspector + deck-wide bounded filmstrip) and roving tabindex on grid cards; filmstrip bound now proven after 70 moves. e2e 11/11, unit/integration 104.
 2026-12-18: Step 4: opaque safety sheet for Finish/Restore (preflight counts + facts, result + direct Restore, unchanged API), export estimate styling aligned, duplicate #historyBtn removed, unique-id markup test, safety e2e on an isolated card. e2e 12/12 x2, pytest 106, integration safety 7.
 2026-12-19: Specced T54–T61 as a docs-only release tranche: screenshot-led deck polish, accessible presentation controls, an evidence-gated deferred palette, isolated static demo, Windows smoke, and an independent local-first release gate; no product or deployment action was taken.
+2026-12-19: Kept T59 as a separate static CSS study so any future preview cannot couple to the local app, customer imagery, or local-card actions.
