@@ -20,7 +20,7 @@
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; min-width: 320px; background: var(--canvas); color: var(--text); font: 15px/1.45 var(--font-ui); }
+body { display: flex; flex-direction: column; min-height: 100dvh; margin: 0; min-width: 320px; background: var(--canvas); color: var(--text); font: 15px/1.45 var(--font-ui); }
 button, input, select { font: inherit; }
 button { min-height: 36px; border: 1px solid var(--rule); border-radius: var(--radius); padding: .42rem .7rem; background: var(--surface-raised); color: var(--text); cursor: pointer; }
 button:hover:not(:disabled) { background: var(--surface-quiet); border-color: var(--muted); }
@@ -73,14 +73,23 @@ h2 { margin: 0; font-size: 1.4rem; font-weight: 500; }
 #progressWrap { display: grid; gap: var(--space-2); width: min(100% - 2rem, 34rem); margin: clamp(2rem, 12vh, 8rem) auto; padding: var(--space-4); border: 1px solid var(--rule); background: var(--surface); }
 #progressWrap[hidden] { display: none; }
 #progressWrap p { margin: 0; }
-#toolbar { padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--rule); }
-#toolbar { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: end; background: var(--surface); }
+#toolbar { display: flex; flex-direction: column; gap: var(--space-3); }
 #toolbar[hidden] { display: none; }
-.toolbarFields { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.railBlock { display: grid; gap: var(--space-1); padding-bottom: var(--space-3); border-bottom: 1px solid var(--rule); }
+.railBlock:last-of-type { border-bottom: 0; }
+.railFooter { margin-top: auto; display: flex; }
+.railFooter button { width: 100%; }
 progress { accent-color: var(--amber); }
 #progressBar { width: min(100%, 30rem); }
 
-#gridScroll { height: calc(100vh - 146px); overflow: auto; position: relative; padding: var(--space-2); scroll-padding-block: var(--space-3); }
+/* Deck topology: left rail | central canvas | right inspector over a bounded filmstrip dock. */
+body.deck #workspace { flex: 1; min-height: 0; display: grid; grid-template-columns: 14rem minmax(0, 1fr) 16rem; grid-template-rows: minmax(0, 1fr) auto; }
+#rail { grid-column: 1; grid-row: 1; min-width: 0; overflow: auto; padding: var(--space-3); border-right: 1px solid var(--rule); background: var(--surface); }
+#canvas { grid-column: 2; grid-row: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+#inspector { grid-column: 3; grid-row: 1; min-width: 0; overflow: auto; padding: var(--space-3); border-left: 1px solid var(--rule); background: var(--surface); }
+#filmstripDock { grid-column: 1 / -1; grid-row: 2; min-width: 0; border-top: 1px solid var(--rule); background: var(--surface); }
+
+#gridScroll { flex: 1; min-height: 0; overflow: auto; position: relative; padding: var(--space-2); scroll-padding-block: var(--space-3); }
 #gridSpacer { position: relative; }
 .card { position: absolute; height: 224px; overflow: hidden; padding: 0; border: 1px solid var(--rule); border-radius: 0; background: var(--surface); color: var(--text); text-align: left; }
 .card:hover { background: var(--surface); }
@@ -95,14 +104,18 @@ progress { accent-color: var(--amber); }
 .hint-Dark { color: var(--muted); }.hint-Bright { color: var(--amber); }
 .stars { padding: 0 var(--space-2); color: var(--amber); font-size: .9rem; letter-spacing: .06em; }
 
-#loupeView, #compareView { padding: var(--space-3) var(--space-4); }
-#loupeMain { height: min(68vh, 760px); overflow: auto; background: #080706; text-align: center; }
+#loupeView { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; padding: var(--space-3) var(--space-4); }
+#loupeView[hidden] { display: none; }
+#loupeMain { min-height: 0; overflow: auto; background: #080706; text-align: center; }
 #loupeMain img { max-height: 100%; max-width: 100%; }
 #loupeMain.zoomed img { max-width: none; max-height: none; }
-#loupeMeta, #compareMeta { max-width: 90ch; padding: var(--space-2) 0; }
-#filmstrip { display: flex; gap: var(--space-1); overflow-x: auto; padding: var(--space-2) 0; }
+.loupeBar { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; justify-content: space-between; padding-top: var(--space-2); }
+#compareView { flex: 1; min-height: 0; overflow: auto; padding: var(--space-3) var(--space-4); }
+#loupeMeta { padding: var(--space-1) 0; overflow-wrap: anywhere; }
+#compareMeta { max-width: 90ch; padding: var(--space-2) 0; }
+#filmstrip { display: flex; gap: var(--space-1); overflow-x: auto; padding: var(--space-1) var(--space-2); }
 .filmstripItem { flex: 0 0 auto; min-height: 0; padding: 0; border: 2px solid transparent; background: transparent; }
-.filmstripItem img { display: block; height: 72px; }
+.filmstripItem img { display: block; height: 64px; }
 .filmstripItem.current { border-color: var(--cyan); }
 #compareRow { display: flex; gap: var(--space-2); overflow-x: auto; }
 .compareFrame { flex: 1 0 220px; min-height: 0; padding: 0; border-radius: 0; background: var(--surface); text-align: center; }
@@ -120,22 +133,33 @@ progress { accent-color: var(--amber); }
 .docs { max-height: 200px; overflow: auto; padding: var(--space-2); background: #12100e; color: var(--muted); font-size: .8rem; white-space: pre-wrap; }
 .row { justify-content: flex-end; margin-top: var(--space-4); }
 
+@media (max-width: 1100px) {
+  body.deck #workspace { grid-template-columns: 13rem minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto auto; }
+  #inspector { grid-column: 1 / -1; grid-row: 2; max-height: 7rem; border-left: 0; border-top: 1px solid var(--rule); }
+  #filmstripDock { grid-row: 3; }
+}
+
 @media (max-width: 820px) {
   #topbar { grid-template-columns: 1fr; padding: var(--space-2); }
   .viewNav, .primaryActions { justify-content: flex-start; }
   .landingGrid { grid-template-columns: 1fr; }
-  #gridScroll { height: calc(100vh - 202px); padding: var(--space-1); }
+  body.deck #workspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto; }
+  #rail { grid-column: 1; grid-row: 1; max-height: 38vh; border-right: 0; border-bottom: 1px solid var(--rule); }
+  #canvas { grid-column: 1; grid-row: 2; }
+  #inspector { grid-row: 3; }
+  #filmstripDock { grid-row: 4; }
+  #gridScroll { padding: var(--space-1); }
   #loupeView, #compareView { padding: var(--space-2); }
 }
 
 @media (max-width: 560px) {
   body { font-size: 16px; }
   button, input, select { min-height: 44px; }
-  #topbar, #progressWrap, #toolbar { padding-inline: var(--space-2); }
+  #topbar, #progressWrap { padding-inline: var(--space-2); }
   .viewNav, .primaryActions { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .primaryActions .primary { grid-column: span 2; }
   .feedback { padding-inline: var(--space-2); }
-  #gridScroll { height: calc(100vh - 298px); }
+  #rail { padding: var(--space-2); }
   .card img { height: 144px; }
   .modal { padding: var(--space-1); }
   .modalCard { max-height: 96vh; padding-inline: var(--space-3); }

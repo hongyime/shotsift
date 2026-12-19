@@ -66,44 +66,62 @@
   <p class="muted">Reading and scoring on this machine. The culling deck opens when the scan completes.</p>
 </section>
 
-<section id="toolbar" hidden aria-label="Photo controls">
-  <div class="toolbarFields">
-    <label class="field">Filter by AI hint
-      <select id="hintFilter" name="hint-filter">
-        <option value="">all</option><option>Best</option><option>Soft</option>
-        <option>Blink</option><option>Dark</option><option>Bright</option>
-      </select>
-    </label>
-    <label class="field">Order
-      <select id="sortSelect" name="sort-order">
-        <option value="capture">Capture order</option>
-        <option value="keeper_asc">Worst first</option>
-        <option value="keeper_desc">Best first</option>
-      </select>
-    </label>
-  </div>
-  <span id="counts" class="muted"></span>
-  <span id="selectionCount" class="muted"></span>
-  <span class="spacer"></span>
-  <span class="muted">1–5 rate · 0/X reject · U clear · Ctrl+Z undo · ? keys</span>
-</section>
-
 <main id="workspace">
-  <section id="gridScroll" hidden aria-label="Photo grid">
-    <div id="gridSpacer"></div>
-  </section>
+  <aside id="rail" aria-label="Session controls">
+    <section id="toolbar" hidden aria-label="Photo controls">
+      <div class="railBlock">
+        <div class="eyebrow">Session</div>
+        <span id="counts" class="muted"></span>
+        <span id="selectionCount" class="muted"></span>
+      </div>
+      <div class="railBlock">
+        <div class="eyebrow">Filter &amp; order</div>
+        <label class="field">Filter by AI hint
+          <select id="hintFilter" name="hint-filter">
+            <option value="">all</option><option>Best</option><option>Soft</option>
+            <option>Blink</option><option>Dark</option><option>Bright</option>
+          </select>
+        </label>
+        <label class="field">Order
+          <select id="sortSelect" name="sort-order">
+            <option value="capture">Capture order</option>
+            <option value="keeper_asc">Worst first</option>
+            <option value="keeper_desc">Best first</option>
+          </select>
+        </label>
+      </div>
+      <div class="railFooter">
+        <button id="historyBtn" type="button">History</button>
+      </div>
+    </section>
+  </aside>
 
-  <section id="loupeView" hidden aria-label="Loupe view">
-    <div id="loupeMain"><img id="loupeImg" alt="Current photo preview" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></div>
+  <div id="canvas">
+    <section id="gridScroll" hidden aria-label="Photo grid">
+      <div id="gridSpacer"></div>
+    </section>
+
+    <section id="loupeView" hidden aria-label="Loupe view">
+      <div id="loupeMain"><img id="loupeImg" alt="Current photo preview" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></div>
+      <div class="loupeBar">
+        <label><input id="autoAdvance" name="auto-advance" type="checkbox"> auto-advance (A)</label>
+      </div>
+    </section>
+
+    <section id="compareView" hidden aria-label="Compare burst">
+      <div id="compareRow"></div>
+      <div id="compareMeta" class="muted"></div>
+    </section>
+  </div>
+
+  <aside id="inspector" aria-label="Current photo">
+    <div class="eyebrow">Current photo</div>
     <div id="loupeMeta" class="muted"></div>
-    <label><input id="autoAdvance" name="auto-advance" type="checkbox"> auto-advance (A)</label>
-    <div id="filmstrip" role="group" aria-label="Filmstrip"></div>
-  </section>
+  </aside>
 
-  <section id="compareView" hidden aria-label="Compare burst">
-    <div id="compareRow"></div>
-    <div id="compareMeta" class="muted"></div>
-  </section>
+  <div id="filmstripDock">
+    <div id="filmstrip" role="group" aria-label="Filmstrip"></div>
+  </div>
 </main>
 
 <div id="historyPanel" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="historyTitle">

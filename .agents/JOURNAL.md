@@ -18,3 +18,4 @@
 2026-12-18: Deck redesign step 1: body.deck gates view nav, session actions and workspace until a scan completes; scan progress styled as transition panel; landing copy de-marketed. e2e 7/7.
 2026-12-18: Deck redesign step 1 review fix: scan start resets deck state (body.deck removed, toolbar hidden), scan error returns to landing with visible error, explicit #toolbar[hidden] CSS; e2e 9/9.
 2026-12-18: e2e scan-error test now waits for #appError text before asserting landing/deck/toolbar, removing the race; focused file 9/9 on three consecutive runs.
+2026-12-18: Deck topology: rail (filter/order/counts/history), canvas, inspector and filmstrip dock in a CSS grid with 1100/820px reflow; no IDs or APIs changed. e2e 10/10 incl. new landing-vs-deck shell and 390px overflow assertions.

@@ -334,3 +334,30 @@ def test_scan_error_restores_landing(browser_page, server):
         assert page.locator("#toolbar").is_hidden()
     finally:
         page.unroute(pattern)
+
+
+def test_landing_has_no_deck_shell_and_loaded_session_has_one(browser_page, server):
+    base, card = server
+    page = browser_page
+    page.set_viewport_size({"width": 1400, "height": 900})
+    try:
+        page.goto(f"{base}/?t={TOKEN}")
+        for sel in ("#workspace", "#rail", "#inspector", "#filmstripDock"):
+            assert page.locator(sel).is_hidden(), sel
+        assert page.locator("#landing").is_visible()
+
+        _open_card_via_picker(page, base, card)
+        for sel in ("#workspace", "#rail", "#inspector", "#filmstripDock", "#canvas"):
+            assert page.locator(sel).is_visible(), sel
+        assert page.locator("#landing").is_hidden()
+
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.wait_for_timeout(300)
+        overflow = page.evaluate(
+            "document.documentElement.scrollWidth - document.documentElement.clientWidth"
+        )
+        assert overflow <= 1
+        assert page.locator("#rail").is_visible()
+        assert page.locator("#inspector").is_visible()
+    finally:
+        page.set_viewport_size({"width": 1400, "height": 900})
