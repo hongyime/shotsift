@@ -258,7 +258,7 @@ def test_v31_loupe_filmstrip_is_windowed(browser_page, server):
     assert page.locator(".card").count() <= 300
     page.keyboard.press("l")
     page.wait_for_selector("#loupeView:not([hidden])")
-    for _ in range(5):
+    for _ in range(70):
         page.keyboard.press("ArrowRight")
     page.wait_for_timeout(300)
     count = page.locator("#filmstrip img").count()
@@ -361,3 +361,55 @@ def test_landing_has_no_deck_shell_and_loaded_session_has_one(browser_page, serv
         assert page.locator("#inspector").is_visible()
     finally:
         page.set_viewport_size({"width": 1400, "height": 900})
+
+
+def test_inspector_filmstrip_and_roving_focus_follow_grid(browser_page, server):
+    base, card = server
+    page = browser_page
+    _open_card_via_picker(page, base, card)
+
+    def focused_name() -> str:
+        return page.text_content(".card.focused .meta") or ""
+
+    def strip_current() -> str:
+        return page.get_attribute(".filmstripItem.current", "aria-label") or ""
+
+    assert focused_name() in (page.text_content("#loupeMeta") or "")
+    assert focused_name() in strip_current()
+    assert page.locator(".card[tabindex='0']").count() == 1
+    assert page.locator(".card:not(.focused)[tabindex='0']").count() == 0
+
+    for _ in range(10):
+        page.keyboard.press("ArrowLeft")
+    page.wait_for_timeout(150)
+    first_position = page.text_content("#positionLabel")
+
+    for _ in range(3):
+        page.keyboard.press("ArrowRight")
+        page.wait_for_timeout(150)
+        assert focused_name() in (page.text_content("#loupeMeta") or "")
+        assert focused_name() in strip_current()
+        assert page.locator(".card[tabindex='0']").count() == 1
+        assert page.locator(".card:not(.focused)[tabindex='0']").count() == 0
+    assert page.text_content("#positionLabel") != first_position
+
+    # Compare highlight drives the same inspector and filmstrip
+    page.keyboard.press("c")
+    page.wait_for_selector("#compareView:not([hidden])")
+    page.wait_for_timeout(150)
+    assert (page.text_content("#loupeMeta") or "").split(" · ")[0] in (
+        page.text_content(".compareFrame.highlight div") or ""
+    )
+    page.keyboard.press("ArrowRight")
+    page.wait_for_timeout(150)
+    assert (page.text_content("#loupeMeta") or "").split(" · ")[0] in (
+        page.text_content(".compareFrame.highlight div") or ""
+    )
+
+    # Filmstrip navigation from Grid updates focus, inspector and roving tab stop
+    page.keyboard.press("g")
+    page.wait_for_selector("#gridScroll:not([hidden])")
+    page.locator(".filmstripItem").first.click()
+    page.wait_for_timeout(150)
+    assert focused_name() in (page.text_content("#loupeMeta") or "")
+    assert page.locator(".card[tabindex='0']").count() == 1

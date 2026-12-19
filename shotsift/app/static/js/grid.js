@@ -29,6 +29,7 @@ function cardFor(photo, index, layout) {
       (S.selected.has(photo.pid) ? " selected" : ""),
   );
   card.type = "button";
+  card.tabIndex = index === S.current ? 0 : -1; // roving tabindex: one stop, never one per card
   card.setAttribute("aria-label", `${photo.name}, ${photo.rating || "unrated"} stars${photo.rejected ? ", rejected" : ""}`);
   card.dataset.index = String(index);
   card.dataset.pid = photo.pid;
@@ -89,10 +90,12 @@ export function renderGrid(force) {
   let endRow = Math.min(rows, startRow + Math.max(1, Math.floor(viewportH / (CARD_H + GAP)) + bufferRows * 2));
   if (endRow - startRow > maxRows) endRow = startRow + maxRows;
 
+  const hadFocus = scrollEl.contains(document.activeElement);
   spacer.replaceChildren();
   for (let i = startRow * c; i < Math.min(list.length, endRow * c); i++) {
     spacer.appendChild(cardFor(list[i], i, layout));
   }
+  if (hadFocus) spacer.querySelector(".card.focused")?.focus({ preventScroll: true });
   window.dispatchEvent(new CustomEvent("shotsift:selection"));
   if (typeof requestIdleCallback === "function") {
     requestIdleCallback(() => {

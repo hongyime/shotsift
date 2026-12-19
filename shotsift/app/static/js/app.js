@@ -1,7 +1,7 @@
 // ShotSift v0.3 UI glue: sessions, views, keyboard (C6), finish/restore, cheat sheet.
-import { api, closeActiveModal, closeModal, el, initModal, openModal, S, showError, showStatus, visiblePhotos } from "./api.js";
+import { api, closeActiveModal, closeModal, el, initModal, openModal, pidUrl, S, showError, showStatus, visiblePhotos } from "./api.js";
 import { initBrowse, openBrowse } from "./browse.js";
-import { initGrid, renderGrid, scrollToCurrent } from "./grid.js";
+import { initGrid, renderGrid, scrollToCurrent, starsText } from "./grid.js";
 import { installKeys } from "./keys.js";
 import { renderLoupe, toggleZoom } from "./loupe.js";
 import { burstPhotos, renderCompare } from "./compare.js";
@@ -42,11 +42,72 @@ function setView(view) {
   if (view === "grid") { renderGrid(true); scrollToCurrent(); }
   if (view === "loupe") renderLoupe();
   if (view === "compare") { S.compareIndex = 0; renderCompare(); }
+  syncFocus();
 }
 
 function currentPhoto() {
   const list = visiblePhotos();
   return list[S.current] || null;
+}
+
+function focusIndex() {
+  if (S.view === "compare") {
+    const photo = burstPhotos()[S.compareIndex];
+    const idx = photo ? visiblePhotos().findIndex((p) => p.pid === photo.pid) : -1;
+    if (idx >= 0) return idx;
+  }
+  return S.current;
+}
+
+function focusedPhoto() {
+  return visiblePhotos()[focusIndex()] || currentPhoto();
+}
+
+function photoLine(p) {
+  return `${p.name} · ${p.kind} · ${p.make || ""} ${p.model || ""} · ` +
+    `${p.captured_at || "no capture time"} · rating ${starsText(p.rating)}` +
+    (p.ai_hint ? ` · AI: ${p.ai_hint}` : "") + (p.rejected ? " · rejected" : "");
+}
+
+const FILMSTRIP_WINDOW = 30; // V31: at most 61 thumbnails regardless of photo count
+
+function renderCurrent() {
+  const photo = focusedPhoto();
+  const list = visiblePhotos();
+  $("positionLabel").textContent = list.length ? `${focusIndex() + 1} / ${list.length}` : "";
+  $("loupeMeta").textContent = photo ? photoLine(photo) : "";
+}
+
+function renderFilmstrip() {
+  const strip = $("filmstrip");
+  strip.replaceChildren();
+  const list = visiblePhotos();
+  if (!S.sessionId || !list.length) return;
+  const center = focusIndex();
+  const lo = Math.max(0, center - FILMSTRIP_WINDOW);
+  const hi = Math.min(list.length - 1, center + FILMSTRIP_WINDOW);
+  for (let i = lo; i <= hi; i++) {
+    const p = list[i];
+    const item = el("button", null, "filmstripItem" + (i === center ? " current" : ""));
+    item.type = "button";
+    item.setAttribute("aria-label", `View ${p.name}`);
+    const thumb = el("img", null);
+    thumb.alt = p.name + " thumbnail";
+    thumb.src = pidUrl(S.sessionId, p.pid, "thumb");
+    thumb.onerror = () => item.remove();
+    item.addEventListener("click", () => {
+      S.current = i;
+      if (S.view === "compare") S.compareIndex = 0;
+      setView(S.view);
+    });
+    item.appendChild(thumb);
+    strip.appendChild(item);
+  }
+}
+
+function syncFocus() {
+  renderCurrent();
+  renderFilmstrip();
 }
 
 function refreshCounts() {
@@ -65,6 +126,7 @@ function applyReturned(photos) {
   if (S.view === "grid") renderGrid(true);
   if (S.view === "loupe") renderLoupe();
   if (S.view === "compare") renderCompare();
+  syncFocus();
 }
 
 async function act(action, value) {
@@ -131,6 +193,7 @@ function extendSelection(delta) {
   S.selected = new Set(list.slice(a, b + 1).map((ph) => ph.pid));
   renderGrid(true);
   persistState();
+  syncFocus();
 }
 
 function move(delta) {
@@ -140,12 +203,14 @@ function move(delta) {
     const burst = burstPhotos();
     S.compareIndex = Math.max(0, Math.min(burst.length - 1, S.compareIndex + delta));
     renderCompare();
+    syncFocus();
     return;
   }
   S.current = Math.max(0, Math.min(list.length - 1, S.current + delta));
   persistState();
   if (S.view === "grid") scrollToCurrent();
   if (S.view === "loupe") renderLoupe();
+  syncFocus();
 }
 
 async function loadPhotos() {
@@ -264,7 +329,7 @@ function init() {
   $("helpBtn").addEventListener("click", () => openModal("cheatSheet"));
   $("cheatCloseBtn").addEventListener("click", () => closeModal("cheatSheet"));
   window.addEventListener("shotsift:loupe", () => setView("loupe"));
-  window.addEventListener("shotsift:state", persistState);
+  window.addEventListener("shotsift:state", () => { persistState(); syncFocus(); });
   window.addEventListener("shotsift:selection", refreshCounts);
   $("sortSelect").addEventListener("change", async (e) => {
     S.sortMode = e.target.value;
@@ -278,6 +343,7 @@ function init() {
     if (S.view === "grid") renderGrid(true);
     else if (S.view === "loupe") renderLoupe();
     else renderCompare();
+    syncFocus();
   });
   $("historyBtn").addEventListener("click", async () => {
     openModal("historyPanel");
@@ -295,7 +361,7 @@ function init() {
     } catch (err) { showError(err.message); }
   });
   $("hintFilter").addEventListener("change", (e) => {
-    S.filterHint = e.target.value; S.current = 0; renderGrid(true);
+    S.filterHint = e.target.value; S.current = 0; renderGrid(true); syncFocus();
   });
   $("acceptAiBtn").addEventListener("click", async () => {
     if (!S.sessionId) return;

@@ -32,7 +32,11 @@ export function renderCompare() {
     label.appendChild(document.createTextNode(
       `${photo.name} · ${starsText(photo.rating)}${photo.ai_best ? " · AI best" : ""}${photo.rejected ? " · rejected" : ""}`));
     frame.appendChild(label);
-    frame.addEventListener("click", () => { S.compareIndex = i; renderCompare(); });
+    frame.addEventListener("click", () => {
+      S.compareIndex = i;
+      renderCompare();
+      window.dispatchEvent(new CustomEvent("shotsift:state"));
+    });
     row.appendChild(frame);
   }
   const meta = document.getElementById("compareMeta");
