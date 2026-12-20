@@ -1,5 +1,19 @@
 # Current State
 
+**Virtual-media acceptance (2026-12-21, prawn-l390):** No physical removable
+SD/USB media was attached (`lsblk`: internal `nvme0n1` only); local card
+copy/image inspection found no candidate, and bounded CIFS-share inspection was
+inconclusive. The ten-file CC0 RAW corpus was checksum-verified, copied only
+to a `mktemp` virtual `DCIM/100VIRT`, then scanned/cull-tested: 2 rejected,
+Finish/Restore moved/restored 2 with no errors, 8 rated RAWs exported with
+source-matching hashes, and both virtual-card and corpus pre/post SHA-256
+listings matched. Temp roots are removed. Resolve is not installed and has no
+project/scripting traces; the official Resolve 21 Linux download requires
+personal registration details, so no download/install occurred. Evidence:
+`reports/virtual-media-acceptance-2026-12-21-l390.md`. Next: attach a physical
+card/USB for the real-media pass and provide Resolve or approve its registration
+details for actual import verification.
+
 **T58/T59/T61 deployment decision (2026-12-21):** T58's reproducible normal-fixture
 measurement now covers rate (`1`), Loupe (visible control), and shortcut discovery
 (visible Help) at 1400x900 and 390x844, each completing within 10 seconds. The gate

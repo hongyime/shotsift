@@ -28,3 +28,4 @@
 - 2026-12-19: Let Ruff own the visual-demo test import and formatter layout so the release I001 repair changes no test behavior.
 - 2026-12-21: Kept T58 deferred after reproducible desktop+narrow normal-fixture observations completed rating, Loupe, and shortcut discovery within 10 seconds; the T54 smaller layout fix was accepted, and Vercel remains no-functional-hosting because its old static shell has no local backend.
 - 2026-12-21: Replaced the misleading public Vercel local-app shell with the two-file V40 visual demo after deployment was explicitly authorized; the public aliases now visibly say non-functional and contain no app/API surface.
+- 2026-12-21: Treated the L390 card pass as virtual only because no removable block device was attached; used a checksum-verified disposable copy of the ten-file RAW corpus, proving Finish/Restore and RAW export hash safety without writing originals, while leaving Resolve import blocked on installation/registration details.
