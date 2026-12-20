@@ -26,3 +26,5 @@
 - 2026-12-19: Kept T55–T57 as client-only presentation state and reused the shared focus renderer so accessibility controls cannot introduce API, persistence, or duplicate metadata paths.
 - 2026-12-19: T54 keeps the deck inside the viewport; narrow sessions default only the accessible left rail closed and compact controls, while desktop rails remain expanded, to preserve usable canvas and filmstrip without API or C6 changes.
 - 2026-12-19: Let Ruff own the visual-demo test import and formatter layout so the release I001 repair changes no test behavior.
+- 2026-12-21: Kept T58 deferred after reproducible desktop+narrow normal-fixture observations completed rating, Loupe, and shortcut discovery within 10 seconds; the T54 smaller layout fix was accepted, and Vercel remains no-functional-hosting because its old static shell has no local backend.
+- 2026-12-21: Replaced the misleading public Vercel local-app shell with the two-file V40 visual demo after deployment was explicitly authorized; the public aliases now visibly say non-functional and contain no app/API surface.

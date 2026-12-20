@@ -1,5 +1,17 @@
 # Current State
 
+**T58/T59/T61 deployment decision (2026-12-21):** T58's reproducible normal-fixture
+measurement now covers rate (`1`), Loupe (visible control), and shortcut discovery
+(visible Help) at 1400x900 and 390x844, each completing within 10 seconds. The gate
+is not met: no failures and T54's smaller layout correction was accepted, not
+rejected; no palette was added. T59 isolation passed: tracked `demo/` is only
+`index.html` + `demo.css`, with no app/network/data surface. Under the user's approved
+deployment action, Vercel production now serves only those two source files at
+https://shotsift.vercel.app and https://shotsift.hong-yi.me, visibly labelled
+non-functional; the old misleading app shell is gone. Evidence:
+`reports/t58-t61-deployment-decision-2026-12-21.md`. Next: independent T61
+audit/Windows smoke/manual SD+Resolve evidence before any functional release claim.
+
 **Release lint repair (2026-12-19):** Ruff's import sorter and formatter repaired
 the sole I001 in `tests/unit/test_visual_demo_markup.py`, without changing test
 behavior. `ruff check shotsift scripts tests`, formatter check, every UI-module

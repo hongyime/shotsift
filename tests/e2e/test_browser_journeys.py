@@ -382,6 +382,34 @@ def test_t54_deck_geometry_stays_inside_desktop_and_narrow_viewports(browser_pag
         page.set_viewport_size({"width": 1400, "height": 900})
 
 
+@pytest.mark.parametrize("viewport", [(1400, 900), (390, 844)], ids=("desktop", "narrow"))
+def test_t58_frequent_commands_complete_inside_ten_seconds(browser_page, server, viewport):
+    """Decision-gate observation: the normal fixture needs no command palette."""
+    base, card = server
+    page = browser_page
+    try:
+        page.set_viewport_size({"width": viewport[0], "height": viewport[1]})
+        _open_card_via_picker(page, base, card)
+
+        started = time.monotonic()
+        page.keyboard.press("1")
+        page.wait_for_selector(".card.focused .stars:text-matches('★')", timeout=10_000)
+        assert time.monotonic() - started < 10
+
+        started = time.monotonic()
+        page.locator("#viewLoupeBtn").click()
+        page.wait_for_selector("#loupeView:not([hidden])", timeout=10_000)
+        assert time.monotonic() - started < 10
+
+        started = time.monotonic()
+        page.locator("#helpBtn").click()
+        page.wait_for_selector("#cheatSheet:not([hidden])", timeout=10_000)
+        assert time.monotonic() - started < 10
+        page.keyboard.press("Escape")
+    finally:
+        page.set_viewport_size({"width": 1400, "height": 900})
+
+
 def test_inspector_filmstrip_and_roving_focus_follow_grid(browser_page, server):
     base, card = server
     page = browser_page
