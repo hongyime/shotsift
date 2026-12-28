@@ -37,3 +37,4 @@
 - 2026-12-28: T60 audited PASS on Prawn-T14 at e9280a0 and in CI run 52202174955 (Windows clean-clone smoke plus Linux e2e/perf); acceptance harness PASS (reports/acceptance-2026-12-28-linux.md). T61 manual SD/Resolve evidence remains blocked on hardware/Bryan.
 - 2026-12-28: VG1 evaluator verdict FAIL (Compare clipped at 1280x720); recorded, not fixed, to keep evaluator separate from builder.
 - 2026-12-28: Compare frames now shrink to the view; e2e helper waits for Ready so restoring the saved view cannot override the g keypress.
+- 2026-12-28: tracked the generated sample gallery and XMP sidecars at Bryan's request.
