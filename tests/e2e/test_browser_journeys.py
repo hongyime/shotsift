@@ -92,6 +92,7 @@ def browser_page(server):
 
 def _open_card_via_picker(page, base, card: Path):
     page.goto(f"{base}/?t={TOKEN}")
+    page.route("**/photos?*", lambda r: (page.wait_for_timeout(1500), r.continue_()))  # REPRO
     page.click("#openFolderBtn")
     page.wait_for_selector("#browseModal:not([hidden])")
     page.evaluate(
@@ -104,6 +105,8 @@ def _open_card_via_picker(page, base, card: Path):
     )
     page.click("#browseOpenBtn")
     page.wait_for_function("() => document.body.classList.contains('deck')", timeout=60_000)
+    # "deck" appears before photos load; loading restores the saved view, so wait for Ready.
+    page.wait_for_function("() => document.getElementById('appStatus').textContent.startsWith('Ready')", timeout=60_000)
     page.keyboard.press("g")  # a resumed session may reopen in Loupe/Compare
     page.wait_for_selector(".card", timeout=60_000)
 
@@ -583,3 +586,25 @@ def test_safety_sheet_preflight_finish_then_restore(browser_page, server, tmp_pa
         "() => document.getElementById('safetyStatus').textContent.includes('Restored')",
         timeout=30_000,
     )
+
+
+def test_compare_frame_fits_short_desktop(browser_page, server):
+    base, card = server
+    page = browser_page
+    try:
+        page.set_viewport_size({"width": 1600, "height": 600})  # wide and short: frames outgrow the view
+        _open_card_via_picker(page, base, card)
+        page.locator(".card", has_text="IMG_0010").click()  # a two-frame pair, so frames are wide
+        page.keyboard.press("c")
+        page.wait_for_selector("#compareView:not([hidden]) .compareFrame.highlight img")
+        assert page.evaluate(
+            """() => {
+              const view = document.getElementById('compareView').getBoundingClientRect();
+              const frame = document.querySelector('.compareFrame.highlight');
+              const r = frame.lastElementChild.getBoundingClientRect();
+              // caption must be on screen, not merely inside an overflowing container
+              return frame.lastElementChild.contains(document.elementFromPoint(r.left + r.width / 2, r.bottom - 2));
+            }"""
+        )
+    finally:
+        page.set_viewport_size({"width": 1400, "height": 900})

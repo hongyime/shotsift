@@ -131,16 +131,17 @@ body.lights-out #filmstripDock { background: #0d0c0a; border-color: #322d26; }
 #loupeMain img { max-height: 100%; max-width: 100%; }
 #loupeMain.zoomed img { max-width: none; max-height: none; }
 .loupeBar { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; justify-content: space-between; padding-top: var(--space-2); }
-#compareView { flex: 1; min-height: 0; overflow: auto; padding: var(--space-3) var(--space-4); }
+#compareView { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: auto; padding: var(--space-3) var(--space-4); }
+#compareView[hidden] { display: none; }
 #loupeMeta { padding: var(--space-1) 0; overflow-wrap: anywhere; }
 #compareMeta { max-width: 90ch; padding: var(--space-2) 0; }
 #filmstrip { display: flex; gap: var(--space-1); overflow-x: auto; padding: var(--space-1) var(--space-2); }
 .filmstripItem { flex: 0 0 auto; min-height: 0; padding: 0; border: 2px solid transparent; background: transparent; }
 .filmstripItem img { display: block; height: 64px; }
 .filmstripItem.current { border-color: var(--cyan); }
-#compareRow { display: flex; gap: var(--space-2); overflow-x: auto; }
-.compareFrame { flex: 1 0 220px; min-height: 0; padding: 0; border-radius: 0; background: var(--surface); text-align: center; }
-.compareFrame img { width: 100%; background: #080706; display: block; }
+#compareRow { flex: 1; min-height: 12rem; display: flex; gap: var(--space-2); overflow-x: auto; }
+.compareFrame { display: flex; flex-direction: column; flex: 1 0 220px; min-height: 0; padding: 0; border-radius: 0; background: var(--surface); text-align: center; }
+.compareFrame img { flex: 1 1 0; min-height: 0; object-fit: contain; width: 100%; background: #080706; display: block; }
 .compareFrame div { padding: var(--space-2); }
 .compareFrame.highlight { outline: 3px solid var(--cyan); outline-offset: -3px; }
 
