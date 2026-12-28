@@ -27,6 +27,8 @@ def test_t60_smoke_clones_setup_launches_and_cleans_up_in_finally():
     assert "Write-Host $Url" not in script
     assert "Write-Host \"$Url\"" not in script
     assert "function Redact" in script
+    assert "if ($Content)" in script
+    assert "[regex]::Match($Content," in script
 
     # Cleanup lives in finally and only removes clone-targeted shortcuts.
     finally_block = script[script.index("finally {"):]

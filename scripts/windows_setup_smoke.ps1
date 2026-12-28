@@ -98,9 +98,11 @@ try {
     while ((Get-Date) -lt $Deadline -and -not $Url) {
         if ($Proc.HasExited) { throw "app exited before printing its URL (see artifacts/app.log)" }
         if (Test-Path -LiteralPath $AppLog -PathType Leaf) {
-            $Match = [regex]::Match((Get-Content -LiteralPath $AppLog -Raw),
-                "http://127\.0\.0\.1:\d+/\?t=[^&\s""]+")
-            if ($Match.Success) { $Url = $Match.Value }
+            $Content = Get-Content -LiteralPath $AppLog -Raw -ErrorAction SilentlyContinue
+            if ($Content) {
+                $Match = [regex]::Match($Content, "http://127\.0\.0\.1:\d+/\?t=[^&\s""]+")
+                if ($Match.Success) { $Url = $Match.Value }
+            }
         }
         if (-not $Url) { Start-Sleep -Milliseconds 500 }
     }
