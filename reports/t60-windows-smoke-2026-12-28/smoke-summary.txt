@@ -1,0 +1,10 @@
+T60 Windows setup smoke
+Source: C:\Users\bryan\Projects\shotsift-t60-audit-20261228 @ e9280a0a0335ac919989e0b2925b092c1623522e
+
+[PASS] clone - checked revision e9280a0a0335ac919989e0b2925b092c1623522e cloned to temp dir
+[PASS] card-fixture - disposable DCIM\100SMOKE with 2 copied photo(s)
+[PASS] setup.ps1 - venv, dependencies and launcher created in clone
+[PASS] launch - launcher started with --no-browser against disposable card
+[PASS] health - GET /api/health responded 200 (token not logged)
+[PASS] render - headless Edge rendered landing page (screenshot captured)
+[PASS] cleanup - temp clone, card, data, cache, profile and logs removed

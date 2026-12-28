@@ -1,0 +1,149 @@
+{
+  "verdict": "PASS",
+  "date": "2026-12-28",
+  "os": "linux",
+  "steps": [
+    {
+      "name": "lint",
+      "cmd": "/home/bryan/Projects/shotsift/.venv/bin/python -m ruff check shotsift scripts tests",
+      "exit_code": 0,
+      "ok": true,
+      "seconds": 0.0,
+      "output_tail": "All checks passed!"
+    },
+    {
+      "name": "unit+integration",
+      "cmd": "/home/bryan/Projects/shotsift/.venv/bin/python -m pytest -q -p no:cacheprovider",
+      "exit_code": 0,
+      "ok": true,
+      "seconds": 8.5,
+      "output_tail": "shotsift/export/tiff.py              33      6      4      2    78%   31-32, 43-48\nshotsift/library/cache.py            63     10     16      2    80%   23-24, 51-59, 75->77\nshotsift/library/filenames.py        37      1     16      1    96%   39\nshotsift/library/moves.py            73      2     20      0    98%   61-62\nshotsift/library/paths.py            22      4      8      2    80%   15-16, 25-26\nshotsift/library/score_cache.py      43      5      8      3    84%   20-21, 40, 48, 55->53, 58\nshotsift/library/session.py         254     19     68     12    90%   115->122, 120-121, 241-242, 244-245, 289->299, 292-293, 314->316, 378, 398->372, 402-404, 427->420, 459, 472->453, 475-477, 523-529, 535->513\n-----------------------------------------------------------------------------\nTOTAL                              1879    180    532     77    89%\n\n11 files skipped due to complete coverage.\nRequired test coverage of 85.0% reached. Total coverage: 88.51%\n113 passed, 19 deselected, 32 warnings in 7.90s\n/usr/lib/python3.13/collections/__init__.py:450: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f131c7ece50>\n  @classmethod\nResourceWarning: Enable tracemalloc to get the object allocation traceback\n/usr/lib/python3.13/collections/__init__.py:450: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f131c7ed5d0>\n  @classmethod\nResourceWarning: Enable tracemalloc to get the object allocation traceback\n/usr/lib/python3.13/collections/__init__.py:450: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f131879c6d0>\n  @classmethod\nResourceWarning: Enable tracemalloc to get the object allocation traceback\n/usr/lib/python3.13/collections/__init__.py:450: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f131879c7c0>\n  @classmethod\nResourceWarning: Enable tracemalloc to get the object allocation traceback"
+    },
+    {
+      "name": "e2e",
+      "cmd": "/home/bryan/Projects/shotsift/.venv/bin/python -m pytest -q -p no:cacheprovider -m e2e --no-cov",
+      "exit_code": 0,
+      "ok": true,
+      "seconds": 19.0,
+      "output_tail": ".................                                                        [100%]\n17 passed, 115 deselected in 18.48s"
+    },
+    {
+      "name": "perf",
+      "cmd": "/home/bryan/Projects/shotsift/.venv/bin/python -m pytest -q -p no:cacheprovider -m perf --no-cov",
+      "exit_code": 0,
+      "ok": true,
+      "seconds": 58.6,
+      "output_tail": ".                                                                        [100%]\n1 passed, 131 deselected in 58.10s"
+    },
+    {
+      "name": "raw",
+      "cmd": "/home/bryan/Projects/shotsift/.venv/bin/python -m pytest -q -p no:cacheprovider -m raw --no-cov",
+      "exit_code": 0,
+      "ok": true,
+      "seconds": 39.0,
+      "output_tail": ".                                                                        [100%]\n1 passed, 131 deselected in 38.47s"
+    }
+  ],
+  "matrix": [
+    {
+      "file": "canon_250d",
+      "kind": "RAW",
+      "listed": true,
+      "preview": true,
+      "capture_time": "2019-09-13T14:35:24",
+      "capture_source": "pyexiv2",
+      "tiff": true,
+      "resolve_supported": true
+    },
+    {
+      "file": "canon_250d_craw",
+      "kind": "RAW",
+      "listed": true,
+      "preview": true,
+      "capture_time": "2019-09-13T14:36:29",
+      "capture_source": "pyexiv2",
+      "tiff": true,
+      "resolve_supported": true
+    },
+    {
+      "file": "canon_6d",
+      "kind": "RAW",
+      "listed": true,
+      "preview": true,
+      "capture_time": "2017-01-08T11:18:13",
+      "capture_source": "pyexiv2",
+      "tiff": true,
+      "resolve_supported": false
+    },
+    {
+      "file": "fuji_xt2",
+      "kind": "RAW",
+      "listed": true,
+      "preview": true,
+      "capture_time": "2017-01-14T17:43:41",
+      "capture_source": "pyexiv2",
+      "tiff": true,
+      "resolve_supported": true
+    },
+    {
+      "file": "iphone8",
+      "kind": "RAW",
+      "listed": true,
+      "preview": true,
+      "capture_time": "2018-11-07T14:43:14",
+      "capture_source": "pyexiv2",
+      "tiff": true,
+      "resolve_supported": true
+    },
+    {
+      "file": "nikon_d750",
+      "kind": "RAW",
+      "listed": true,
+      "preview": true,
+      "capture_time": "2017-01-15T21:38:27",
+      "capture_source": "pyexiv2",
+      "tiff": true,
+      "resolve_supported": true
+    },
+    {
+      "file": "nikon_z9_he",
+      "kind": "RAW",
+      "listed": true,
+      "preview": true,
+      "capture_time": "2022-02-05T13:48:11",
+      "capture_source": "pyexiv2",
+      "tiff": false,
+      "resolve_supported": true
+    },
+    {
+      "file": "pixel4a",
+      "kind": "RAW",
+      "listed": true,
+      "preview": true,
+      "capture_time": "2020-11-21T11:02:51",
+      "capture_source": "pyexiv2",
+      "tiff": true,
+      "resolve_supported": true
+    },
+    {
+      "file": "sony_a7m2",
+      "kind": "RAW",
+      "listed": true,
+      "preview": true,
+      "capture_time": "2016-02-15T12:53:49",
+      "capture_source": "pyexiv2",
+      "tiff": true,
+      "resolve_supported": false
+    },
+    {
+      "file": "sony_a7m3",
+      "kind": "RAW",
+      "listed": true,
+      "preview": true,
+      "capture_time": "2018-03-14T10:42:42",
+      "capture_source": "pyexiv2",
+      "tiff": true,
+      "resolve_supported": false
+    }
+  ]
+}

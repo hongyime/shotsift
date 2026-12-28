@@ -34,3 +34,4 @@
 - 2026-12-28: Guarded the T60 smoke URL poll against an empty app log (Get-Content -Raw returns null before first output); the first T14 audit run caught the throw and the fix is re-audited from a fresh clone.
 - 2026-12-28: Hardened the T60 smoke against Edge parent-exit-before-screenshot-writes (poll for the PNG) and profile-locked cleanup failures (kill profile Edge processes, retry removals, never abort the summary); caught by the second T14 audit run.
 - 2026-12-28: Remove the empty T60 temp work root after artifact export (guarded so a default in-work artifact dir survives); third T14 audit at 2db456a passed all phases.
+- 2026-12-28: T60 audited PASS on Prawn-T14 at e9280a0 and in CI run 52202174955 (Windows clean-clone smoke plus Linux e2e/perf); acceptance harness PASS (reports/acceptance-2026-12-28-linux.md). T61 manual SD/Resolve evidence remains blocked on hardware/Bryan.

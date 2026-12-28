@@ -11,18 +11,22 @@ only shortcuts targeting the temp clone (prior shortcuts restored). Token is
 redacted from all artifacts. CI gains a separately named "T60 Windows
 clean-clone smoke" step (windows-latest) uploading redacted diagnostics only
 on failure. Static regressions in `tests/unit/test_windows_setup_smoke_script.py`.
-Linux: 113 passed, ruff clean. Windows execution audit on Prawn-T14 follows
-this commit; result recorded here after the run.
+Linux: 113 passed, ruff clean. Audited PASS (all seven phases) on Prawn-T14 at
+e9280a0; evidence in `reports/t60-windows-smoke-2026-12-28/` and the T14-local
+`shotsift-t14-evidence` dir. CI run 52202174955 green, including the Windows
+T60 step, Linux e2e and perf. Acceptance harness PASS:
+`reports/acceptance-2026-12-28-linux.md`. T61 manual items (physical SD card,
+Resolve import) remain blocked on Bryan/hardware.
 
-**T14 Windows setup repair (2026-12-21, pending lead audit):** `scripts/setup.ps1`
+**T14 Windows setup repair (2026-12-21, audited 2026-12-28):** `scripts/setup.ps1`
 now invokes `py -3` / `python` as a command plus argument array (no
 `Invoke-Expression`), checks the venv's `Scripts\\pip.exe` before installing
 dependencies, and reports failed venv/pip/dependency commands clearly. The
 launcher and shortcut block is unchanged. A focused static regression test was
 added in `tests/unit/test_windows_setup_script.py`. Linux checks pass: focused
 test 1/1 (`--no-cov`), `ruff check shotsift scripts tests`, and default pytest
-111 passed, 19 deselected, 89% coverage (known SQLite ResourceWarnings). No
-push or commit; Windows/PowerShell execution is still required for final audit.
+111 passed, 19 deselected, 89% coverage (known SQLite ResourceWarnings). Committed
+in 9b90cc6; Windows/PowerShell execution audited via the T60 smoke PASS above.
 
 **Virtual-media acceptance (2026-12-21, prawn-l390):** No physical removable
 SD/USB media was attached (`lsblk`: internal `nvme0n1` only); local card
