@@ -181,6 +181,9 @@ finally {
         }
     }
     $CleanupOk = ($CleanupErrors -eq 0) -and -not (Test-Path -LiteralPath $CloneDir) -and -not (Test-Path -LiteralPath $CardDir)
+    if ($ArtifactDir -notlike "$Work*") {
+        Remove-Item -LiteralPath $Work -Recurse -Force -ErrorAction SilentlyContinue
+    }
     Add-Result "cleanup" $CleanupOk "temp clone, card, data, cache, profile and logs removed"
 
     $Lines = @("T60 Windows setup smoke", "Source: $SourceRepo @ $Sha", "")

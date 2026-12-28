@@ -32,6 +32,7 @@ def test_t60_smoke_clones_setup_launches_and_cleans_up_in_finally():
     assert "ShotDeadline" in script
     assert "produced no screenshot" in script
     assert "CleanupErrors" in script
+    assert '$ArtifactDir -notlike "$Work*"' in script
 
     # Cleanup lives in finally and only removes clone-targeted shortcuts.
     finally_block = script[script.index("finally {"):]
