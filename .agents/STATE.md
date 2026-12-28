@@ -1,5 +1,29 @@
 # Current State
 
+**T60 Windows clean-clone smoke built (2026-12-28):** `scripts/windows_setup_smoke.ps1`
+clones the checked revision into a temp dir, builds a disposable `DCIM/100SMOKE`
+card fixture from copied samples, runs the clone's `scripts/setup.ps1`, launches
+the generated launcher with `--no-browser` (data/cache isolated via
+`SHOTSIFT_DATA_DIR`/`SHOTSIFT_CACHE_DIR`), asserts `/api/health` 200 and a
+headless-Edge rendered landing screenshot with a fresh profile, then in
+`finally` stops processes and removes clone/card/data/cache/profile/logs plus
+only shortcuts targeting the temp clone (prior shortcuts restored). Token is
+redacted from all artifacts. CI gains a separately named "T60 Windows
+clean-clone smoke" step (windows-latest) uploading redacted diagnostics only
+on failure. Static regressions in `tests/unit/test_windows_setup_smoke_script.py`.
+Linux: 113 passed, ruff clean. Windows execution audit on Prawn-T14 follows
+this commit; result recorded here after the run.
+
+**T14 Windows setup repair (2026-12-21, pending lead audit):** `scripts/setup.ps1`
+now invokes `py -3` / `python` as a command plus argument array (no
+`Invoke-Expression`), checks the venv's `Scripts\\pip.exe` before installing
+dependencies, and reports failed venv/pip/dependency commands clearly. The
+launcher and shortcut block is unchanged. A focused static regression test was
+added in `tests/unit/test_windows_setup_script.py`. Linux checks pass: focused
+test 1/1 (`--no-cov`), `ruff check shotsift scripts tests`, and default pytest
+111 passed, 19 deselected, 89% coverage (known SQLite ResourceWarnings). No
+push or commit; Windows/PowerShell execution is still required for final audit.
+
 **Virtual-media acceptance (2026-12-21, prawn-l390):** No physical removable
 SD/USB media was attached (`lsblk`: internal `nvme0n1` only); local card
 copy/image inspection found no candidate, and bounded CIFS-share inspection was

@@ -3,12 +3,26 @@ $ErrorActionPreference = "Stop"
 Set-Location (Join-Path $PSScriptRoot "..")
 $Root = (Get-Location).Path
 
-if (Get-Command py -ErrorAction SilentlyContinue) { $Py = "py -3" } else { $Py = "python" }
+if (Get-Command py -ErrorAction SilentlyContinue) {
+    $PythonCommand = "py"
+    $PythonArgs = @("-3")
+} else {
+    $PythonCommand = "python"
+    $PythonArgs = @()
+}
+$VenvPython = Join-Path $Root ".venv\Scripts\python.exe"
+$VenvPip = Join-Path $Root ".venv\Scripts\pip.exe"
 Write-Host "==> creating venv (.venv)"
-Invoke-Expression "$Py -m venv .venv"
-& ".venv\Scripts\python.exe" -m pip install --upgrade pip
+& $PythonCommand @PythonArgs -m venv .venv
+if ($LASTEXITCODE -ne 0) { throw "Failed to create the virtual environment." }
+if (!(Test-Path -LiteralPath $VenvPip -PathType Leaf)) {
+    throw "Virtual environment has no pip executable: $VenvPip. Remove .venv and rerun setup."
+}
+& $VenvPython -m pip install --upgrade pip
+if ($LASTEXITCODE -ne 0) { throw "Failed to upgrade pip." }
 Write-Host "==> installing dependencies"
-& ".venv\Scripts\pip.exe" install -q -r requirements.txt
+& $VenvPip install -q -r requirements.txt
+if ($LASTEXITCODE -ne 0) { throw "Failed to install dependencies." }
 
 $Launcher = Join-Path $Root "scripts\launch_shotsift.bat"
 @"

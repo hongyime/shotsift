@@ -51,6 +51,17 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: ./scripts/setup.ps1
+      - name: T60 Windows clean-clone smoke
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/windows_setup_smoke.ps1 -ArtifactDir "$env:GITHUB_WORKSPACE/reports/t60-windows-smoke"
+      - name: Upload T60 diagnostics (redacted)
+        if: failure() && runner.os == 'Windows'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: t60-windows-smoke-${{ matrix.os }}
+          path: reports/t60-windows-smoke/
+          if-no-files-found: ignore
       - name: Unit + integration (coverage gate 85%)
         run: pytest --junitxml=reports/junit.xml --cov-report=xml:reports/coverage.xml
       - if: always()
