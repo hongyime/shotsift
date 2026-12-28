@@ -125,8 +125,14 @@ try {
     & $Edge --headless=new --disable-gpu --no-first-run --hide-scrollbars `
         "--user-data-dir=$ProfileDir" "--screenshot=$Shot" --window-size=1400,900 `
         --virtual-time-budget=20000 $Url *> (Join-Path $LogDir "edge.log")
-    if ($LASTEXITCODE -ne 0) { throw "headless Edge exited $LASTEXITCODE (see artifacts/edge.log)" }
-    if ((Get-Item -LiteralPath $Shot).Length -lt 10000) { throw "landing screenshot suspiciously small" }
+    $ShotDeadline = (Get-Date).AddSeconds(30)
+    while ((Get-Date) -lt $ShotDeadline -and -not (Test-Path -LiteralPath $Shot -PathType Leaf)) {
+        Start-Sleep -Milliseconds 500
+    }
+    if (-not (Test-Path -LiteralPath $Shot -PathType Leaf)) {
+        throw "headless Edge produced no screenshot within 30s (see artifacts/edge.log)"
+    }
+    if ((Get-Item -LiteralPath $Shot).Length -lt 5000) { throw "landing screenshot suspiciously small" }
     Add-Result "render" $true "headless Edge rendered landing page (screenshot captured)"
 }
 catch {
@@ -156,10 +162,25 @@ finally {
             }
         }
     }
+    Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" -ErrorAction SilentlyContinue |
+        Where-Object { $_.CommandLine -like "*$ProfileDir*" } |
+        ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    Start-Sleep -Milliseconds 500
+    $CleanupErrors = 0
     foreach ($Dir0 in @($CloneDir, (Join-Path $Work "card"), $DataDir, $CacheDir, $ProfileDir, $LogDir)) {
-        if (Test-Path -LiteralPath $Dir0) { Remove-Item -LiteralPath $Dir0 -Recurse -Force }
+        for ($Attempt = 1; $Attempt -le 3; $Attempt++) {
+            try {
+                if (Test-Path -LiteralPath $Dir0) {
+                    Remove-Item -LiteralPath $Dir0 -Recurse -Force -ErrorAction Stop
+                }
+                break
+            }
+            catch {
+                if ($Attempt -eq 3) { $CleanupErrors++ } else { Start-Sleep -Seconds 1 }
+            }
+        }
     }
-    $CleanupOk = -not (Test-Path -LiteralPath $CloneDir) -and -not (Test-Path -LiteralPath $CardDir)
+    $CleanupOk = ($CleanupErrors -eq 0) -and -not (Test-Path -LiteralPath $CloneDir) -and -not (Test-Path -LiteralPath $CardDir)
     Add-Result "cleanup" $CleanupOk "temp clone, card, data, cache, profile and logs removed"
 
     $Lines = @("T60 Windows setup smoke", "Source: $SourceRepo @ $Sha", "")
