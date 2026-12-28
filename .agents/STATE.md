@@ -133,3 +133,9 @@ Build evidence: `PLAN.md` v0.3 build log; machine-readable gate: `reports/accept
   read back before claiming done. Fleet default: Herdr shared-main, Codex terra lead.
 - Known limits: macOS untested; no taste model/Hailo (deferred, as in v0.2);
   Nikon HE TIFFs await a LibRaw version that decodes them (exports record the failure).
+
+## VG1 evaluator run (2026-12-28): FAIL
+Report: reports/vg1-evaluator-2026-12-28.md. Next: fix D1 (Compare clipped at
+1280x720), decide D2 (Restore leaves _rejected/ note), then re-check.
+Waiting on Bryan: real SD card run, own Canon samples (VG3).
+
